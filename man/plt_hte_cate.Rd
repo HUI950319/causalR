@@ -50,8 +50,12 @@ dashed line.}
 test of \code{x$calibration} (\code{\link[grf:test_calibration]{grf::test_calibration()}}, see \code{\link[=get_hte]{get_hte()}})
 inside the first panel, only the rows with a one-sided P below 0.05: the
 coefficient and P of the mean and of the differential forest prediction.
-Nothing is written when neither is below 0.05. Bottom right of a
-waterfall, which the sorted bars leave empty, top right of a density.}
+Nothing is written when neither is below 0.05. The title and the labels
+are bold and right-aligned, so the colons line up, the values plain, on
+a translucent white box. A waterfall takes the bottom right or the top
+left, whichever its bars leave more room -- the top left when every
+patient's CATE is positive, below the legend of \code{sub_var}; a density
+takes the top right.}
 
 \item{range_q}{Quantiles of the CATE that bound its axis -- the y axis of a
 waterfall, the x axis of a density -- so that a few extreme patients do

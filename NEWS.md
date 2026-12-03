@@ -1,5 +1,15 @@
 # causalR (development version)
 
+* The calibration test of `plt_hte_cate()`, and so of panel A of
+  `save_hte()`, sets "Calibration test" and the labels bold and
+  right-aligned, so the colons line up, with the values plain after them,
+  on a translucent white box. A waterfall puts it in the bottom right or
+  the top left, whichever its bars leave more room, below the legend of
+  `sub_var`: the bottom right was always under the bars when every
+  patient's CATE was positive, as in the FTC M1 papers, where it also
+  touched the frame (FTC M1 paper 3, supplementary figure 6, author,
+  2026-12-03). A density keeps the top right.
+
 * The label maps of `get_bal()`, `plt_hte_unihtee()`, `plt_hte_sub()` and
   `save_hte()` are all `name_map` and read the map recorded by
   `RegR::set_paper(name_map = )` (from `getOption("RegR.name_map")`, so RegR

@@ -1669,8 +1669,8 @@ plt_hte_sub <- function(x,
 }
 
 
-# The calibration rows of get_hte() with a one-sided P below 0.05, as lines
-# of text for plt_hte_cate(); NULL when none is (or the table is missing).
+# The calibration rows of get_hte() with a one-sided P below 0.05, as the
+# labels and values of plt_hte_cate(); NULL when none is (or the table is missing).
 #' @keywords internal
 #' @noRd
 .hte_calib_label <- function(cal) {
@@ -1683,9 +1683,50 @@ plt_hte_sub <- function(x,
           differential.forest.prediction = "Differential forest prediction")
   term <- ifelse(cal$term %in% names(nm), nm[cal$term], cal$term)
   p <- ifelse(cal$p.value < 0.001, "P < 0.001", sprintf("P = %.3f", cal$p.value))
-  paste(c("Calibration test",
-          sprintf("%s: %.2f, %s", term[keep], cal$estimate[keep], p[keep])),
-        collapse = "\n")
+  data.frame(label = paste0(term[keep], ":"),
+             value = sprintf("%.2f, %s", cal$estimate[keep], p[keep]),
+             stringsAsFactors = FALSE)
+}
+
+
+# The calibration test as a grob for annotation_custom(), drawn in the corner
+# `corner` of the panel ("br", "tl" or "tr"): the title and the labels bold
+# and right-aligned on one edge, so the colons line up, the values plain and
+# left-aligned after them, on a translucent white box over any line it
+# covers. `top` is the distance of a top block from the top of the panel,
+# 2.5 mm unless it goes below a legend. Widths are measured when drawn.
+#' @keywords internal
+#' @noRd
+.hte_calib_grob <- function(rows, corner, top = grid::unit(2.5, "mm")) {
+  fs    <- 3.2 * ggplot2::.pt   # the 3.2-mm text of annotate("text") before
+  lh    <- grid::unit(1.3 * fs, "points")
+  pad   <- grid::unit(2.5, "mm")
+  gap   <- grid::unit(1, "mm")
+  bold  <- grid::gpar(fontsize = fs, fontface = "bold")
+  plain <- grid::gpar(fontsize = fs)
+  labs  <- c("Calibration test", rows$label)
+  n     <- length(labs)
+  width <- function(s, gp) do.call(max, lapply(s, function(z)
+    grid::grobWidth(grid::textGrob(z, gp = gp))))
+  lab_w <- width(labs, bold)
+  val_w <- width(rows$value, plain)
+  edge  <- if (corner == "tl") pad + lab_w else
+    grid::unit(1, "npc") - pad - val_w - gap
+  y_top <- if (corner == "br") pad + n * lh else grid::unit(1, "npc") - top
+  y     <- y_top - grid::unit(0.15 * fs, "points") - (seq_len(n) - 1L) * lh
+  box   <- grid::rectGrob(
+    x = edge - lab_w - grid::unit(1, "mm"), y = y_top,
+    width = lab_w + gap + val_w + grid::unit(2, "mm"), height = n * lh,
+    hjust = 0, vjust = 1, name = "box",
+    gp = grid::gpar(fill = grDevices::adjustcolor("white", 0.85), col = NA))
+  txt <- function(s, x, y, hjust, gp, name)
+    grid::textGrob(s, x = x, y = y, hjust = hjust, vjust = 1, gp = gp, name = name)
+  kids <- c(list(box, txt(labs[1L], edge, y[1L], 1, bold, "title")),
+            lapply(seq_len(n - 1L), function(i)
+              txt(rows$label[i], edge, y[i + 1L], 1, bold, paste0("label.", i))),
+            lapply(seq_len(n - 1L), function(i)
+              txt(rows$value[i], edge + gap, y[i + 1L], 0, plain, paste0("value.", i))))
+  grid::gTree(children = do.call(grid::gList, kids), name = "calibration")
 }
 
 
@@ -1722,8 +1763,12 @@ plt_hte_sub <- function(x,
 #'   test of `x$calibration` ([grf::test_calibration()], see [get_hte()])
 #'   inside the first panel, only the rows with a one-sided P below 0.05: the
 #'   coefficient and P of the mean and of the differential forest prediction.
-#'   Nothing is written when neither is below 0.05. Bottom right of a
-#'   waterfall, which the sorted bars leave empty, top right of a density.
+#'   Nothing is written when neither is below 0.05. The title and the labels
+#'   are bold and right-aligned, so the colons line up, the values plain, on
+#'   a translucent white box. A waterfall takes the bottom right or the top
+#'   left, whichever its bars leave more room -- the top left when every
+#'   patient's CATE is positive, below the legend of `sub_var`; a density
+#'   takes the top right.
 #' @param range_q Quantiles of the CATE that bound its axis -- the y axis of a
 #'   waterfall, the x axis of a density -- so that a few extreme patients do
 #'   not flatten everyone else. `"auto"` (default) picks them by the number
@@ -2087,13 +2132,48 @@ plt_hte_cate <- function(x,
     parent = baseenv())
   plots <- lapply(if (length(sub_var)) sub_var else list(NULL), panel)
   cal_lab <- if (show_calibration) .hte_calib_label(x$calibration)
-  # Added from a bare environment, so the plot does not keep `x` alive
-  add_cal <- function(q, lab, waterfall) q + ggplot2::annotate(
-    "text", x = Inf, y = if (waterfall) -Inf else Inf, label = lab,
-    hjust = 1.03, vjust = if (waterfall) -0.3 else 1.3, size = 3.2, lineheight = 1)
-  environment(add_cal) <- baseenv()
-  if (length(cal_lab))
-    plots[[1L]] <- add_cal(plots[[1L]], cal_lab, type == "waterfall")
+  if (length(cal_lab)) {
+    q      <- plots[[1L]]
+    corner <- "tr"
+    top    <- grid::unit(2.5, "mm")
+    if (type == "waterfall") {
+      # The bottom right or the top left, whichever the bars and intervals
+      # leave more room: below the right half of them, above the left half
+      b   <- ggplot2::ggplot_build(q)
+      pp  <- b$layout$panel_params[[1L]]
+      ext <- do.call(rbind, lapply(b$data, function(l)
+        if (all(c("x", "ymin", "ymax") %in% names(l))) l[c("x", "ymin", "ymax")]))
+      yr  <- pp$y.range
+      rt  <- (ext$x - pp$x.range[1L]) / diff(pp$x.range) > 0.5
+      room_br <- min(c(yr[2L], ext$ymin[rt]))  - yr[1L]
+      room_tl <- yr[2L] - max(c(yr[1L], ext$ymax[!rt]))
+      corner  <- "br"
+      if (room_tl > room_br) {
+        corner <- "tl"
+        # below the legend of `sub_var`, which sits 2% from the top; its text
+        # is measured on a null device, handing back the current one
+        if (length(sub_var)) {
+          prev <- grDevices::dev.cur()
+          grDevices::pdf(NULL)
+          dev  <- grDevices::dev.cur()
+          h <- tryCatch({
+            gt  <- ggplot2::ggplot_gtable(b)
+            leg <- gt$grobs[gt$layout$name == "guide-box-inside"]
+            if (length(leg) && inherits(leg[[1L]], "gtable"))
+              grid::convertHeight(sum(leg[[1L]]$heights), "mm", TRUE) else 0
+          }, finally = {
+            grDevices::dev.off(dev)
+            if (prev > 1L) grDevices::dev.set(prev)
+          })
+          top <- grid::unit(0.02, "npc") + grid::unit(h + 1.5, "mm")
+        }
+      }
+    }
+    # Added from a bare environment, so the plot does not keep `x` alive
+    add_cal <- function(q, g) q + ggplot2::annotation_custom(g)
+    environment(add_cal) <- baseenv()
+    plots[[1L]] <- add_cal(q, .hte_calib_grob(cal_lab, corner, top))
+  }
 
   caption <- paste(c(
     if (binned) {

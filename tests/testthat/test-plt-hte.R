@@ -1241,26 +1241,91 @@ test_that("plt_hte_cate color sets level colours, the gradient and the density f
   expect_error(plt_hte_cate(res, color = 3), "`color` must be")
 })
 
+# The calibration block of the first panel: its grob, and the texts as
+# label / face / hjust / x / y, measured in mm in a 150 x 90 mm panel
+cal_grob <- function(p) {
+  l <- Filter(function(l) inherits(l$geom, "GeomCustomAnn"), p$layers)
+  if (length(l)) l[[1]]$geom_params$grob
+}
+text_of <- function(p) {
+  g <- cal_grob(p)
+  if (is.null(g)) return(NULL)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  grid::pushViewport(grid::viewport(width = grid::unit(150, "mm"),
+                                    height = grid::unit(90, "mm")))
+  tx <- Filter(function(k) inherits(k, "text"), g$children)
+  data.frame(
+    label = vapply(tx, function(k) k$label, ""),
+    bold  = vapply(tx, function(k) identical(unname(k$gp$font), 2L), NA),
+    hjust = vapply(tx, function(k) k$hjust, 0),
+    x     = vapply(tx, function(k) grid::convertX(k$x, "mm", TRUE), 0),
+    y     = vapply(tx, function(k) grid::convertY(k$y, "mm", TRUE), 0),
+    row.names = names(tx), stringsAsFactors = FALSE)
+}
+
 test_that("plt_hte_cate writes the calibration rows with P < 0.05 in the first panel", {
   res <- dep_res()
-  text_of <- function(p) {
-    l <- Filter(function(l) inherits(l$geom, "GeomText"), p$layers)
-    if (length(l)) l[[1]]$aes_params$label
-  }
   r <- res
   r$calibration$p.value <- c(0.0004, 0.2)
   r$calibration$estimate <- c(1.02, 0.4)
-  lab <- text_of(plt_hte_cate(r))
-  expect_match(lab, "Calibration test\nMean forest prediction: 1.02, P < 0.001")
-  expect_false(grepl("Differential", lab))
+  tx <- text_of(plt_hte_cate(r))
+  expect_identical(tx$label, c("Calibration test", "Mean forest prediction:",
+                               "1.02, P < 0.001"))
   r$calibration$p.value <- c(0.2, 0.012)
-  expect_match(text_of(plt_hte_cate(r, type = "density")), "Differential forest prediction: 0.40, P = 0.012")
+  expect_identical(text_of(plt_hte_cate(r, type = "density"))$label,
+                   c("Calibration test", "Differential forest prediction:",
+                     "0.40, P = 0.012"))
   expect_match(plt_hte_cate(r)$labels$caption, "calibration test")
   expect_null(text_of(plt_hte_cate(r, show_calibration = FALSE)))
   r$calibration$p.value <- c(0.2, 0.3)
   expect_null(text_of(plt_hte_cate(r)))
   expect_false(grepl("calibration", plt_hte_cate(r)$labels$caption))
   expect_error(plt_hte_cate(res, show_calibration = NA), "`show_calibration` must be TRUE or FALSE")
+})
+
+test_that("plt_hte_cate sets the calibration test in bold labels aligned on the colons", {
+  res <- dep_res()
+  r <- res
+  r$calibration$p.value <- c(0.0004, 0.012)
+  r$calibration$estimate <- c(1.02, 0.4)
+  # All patients helped: the bars fill the bottom right and leave the top left
+  r$data$.cate <- abs(r$data$.cate) + 0.05
+  tx <- text_of(plt_hte_cate(r, overall = FALSE))
+  lab <- tx[c("title", "label.1", "label.2"), ]
+  val <- tx[c("value.1", "value.2"), ]
+  expect_identical(val$label, c("1.02, P < 0.001", "0.40, P = 0.012"))
+  expect_true(all(lab$bold))
+  expect_false(any(val$bold))
+  # title and labels end on one edge, the values start after it
+  expect_identical(lab$hjust, c(1, 1, 1))
+  expect_identical(val$hjust, c(0, 0))
+  expect_equal(lab$x, rep(lab$x[1], 3))
+  expect_true(all(val$x > lab$x[1]) && all(diff(val$x) == 0))
+  expect_true(all(diff(lab$y) < 0))
+  expect_equal(diff(lab$y)[1], diff(lab$y)[2])
+  expect_identical(val$y, lab$y[2:3])
+  # top left, clear of the frame
+  expect_gt(lab$y[1], 80)
+  expect_lt(lab$y[1], 90 - 2)
+  expect_lt(lab$x[1], 75)
+
+  # All patients harmed: the bars hang from zero and leave the bottom right
+  r$data$.cate <- -r$data$.cate
+  tx <- text_of(plt_hte_cate(r, overall = FALSE))
+  expect_lt(tx["label.2", "y"], 10)
+  expect_gt(tx["value.1", "x"], 75)
+
+  # Under the legend of `sub_var` in the top left
+  r$data$.cate <- -r$data$.cate
+  top <- text_of(plt_hte_cate(r, overall = FALSE))["title", "y"]
+  leg <- text_of(plt_hte_cate(r, sub_var = "sex", overall = FALSE))["title", "y"]
+  expect_lt(leg, top - 10)
+
+  # A density keeps the top right
+  tx <- text_of(plt_hte_cate(r, type = "density", overall = FALSE))
+  expect_gt(tx["title", "y"], 80)
+  expect_gt(tx["value.1", "x"], 75)
 })
 
 test_that("CATE-only plots do not compute unused arm scores", {
