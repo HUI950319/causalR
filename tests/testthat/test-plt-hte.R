@@ -1303,11 +1303,16 @@ test_that("plt_hte_cate sets the calibration test in bold labels aligned on the 
   expect_equal(lab$x, rep(lab$x[1], 3))
   expect_true(all(val$x > lab$x[1]) && all(diff(val$x) == 0))
   expect_true(all(diff(lab$y) < 0))
-  expect_equal(diff(lab$y)[1], diff(lab$y)[2])
+  # a little more room under the title than between the rows
+  expect_gt(-diff(lab$y)[1], -diff(lab$y)[2] + 1)
   expect_identical(val$y, lab$y[2:3])
-  # top left, clear of the frame
+  # 3.6-mm text
+  g <- cal_grob(plt_hte_cate(r, overall = FALSE))
+  expect_equal(g$children$title$gp$fontsize, 3.6 * ggplot2::.pt)
+  expect_equal(g$children$value.1$gp$fontsize, 3.6 * ggplot2::.pt)
+  # top left, 3.5 mm clear of the frame
   expect_gt(lab$y[1], 80)
-  expect_lt(lab$y[1], 90 - 2)
+  expect_lt(lab$y[1], 90 - 3.5)
   expect_lt(lab$x[1], 75)
 
   # All patients harmed: the bars hang from zero and leave the bottom right

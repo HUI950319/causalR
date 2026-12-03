@@ -3,7 +3,9 @@
 * The calibration test of `plt_hte_cate()`, and so of panel A of
   `save_hte()`, sets "Calibration test" and the labels bold and
   right-aligned, so the colons line up, with the values plain after them,
-  on a translucent white box. A waterfall puts it in the bottom right or
+  on a translucent white box, in 3.6-mm text (3.2 mm before), 3.5 mm from
+  the frame and with a little more room under the title than between the
+  rows. A waterfall puts it in the bottom right or
   the top left, whichever its bars leave more room, below the legend of
   `sub_var`: the bottom right was always under the bars when every
   patient's CATE was positive, as in the FTC M1 papers, where it also

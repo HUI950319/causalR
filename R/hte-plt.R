@@ -1693,14 +1693,16 @@ plt_hte_sub <- function(x,
 # `corner` of the panel ("br", "tl" or "tr"): the title and the labels bold
 # and right-aligned on one edge, so the colons line up, the values plain and
 # left-aligned after them, on a translucent white box over any line it
-# covers. `top` is the distance of a top block from the top of the panel,
-# 2.5 mm unless it goes below a legend. Widths are measured when drawn.
+# covers, with a little more room under the title than between the rows.
+# `top` is the distance of a top block from the top of the panel, 3.5 mm
+# unless it goes below a legend. Widths are measured when drawn.
 #' @keywords internal
 #' @noRd
-.hte_calib_grob <- function(rows, corner, top = grid::unit(2.5, "mm")) {
-  fs    <- 3.2 * ggplot2::.pt   # the 3.2-mm text of annotate("text") before
+.hte_calib_grob <- function(rows, corner, top = grid::unit(3.5, "mm")) {
+  fs    <- 3.6 * ggplot2::.pt   # 3.6-mm text, about 10 pt
   lh    <- grid::unit(1.3 * fs, "points")
-  pad   <- grid::unit(2.5, "mm")
+  sep   <- grid::unit(0.35 * fs, "points")   # extra room under the title
+  pad   <- grid::unit(3.5, "mm")
   gap   <- grid::unit(1, "mm")
   bold  <- grid::gpar(fontsize = fs, fontface = "bold")
   plain <- grid::gpar(fontsize = fs)
@@ -1712,11 +1714,12 @@ plt_hte_sub <- function(x,
   val_w <- width(rows$value, plain)
   edge  <- if (corner == "tl") pad + lab_w else
     grid::unit(1, "npc") - pad - val_w - gap
-  y_top <- if (corner == "br") pad + n * lh else grid::unit(1, "npc") - top
-  y     <- y_top - grid::unit(0.15 * fs, "points") - (seq_len(n) - 1L) * lh
+  y_top <- if (corner == "br") pad + n * lh + sep else grid::unit(1, "npc") - top
+  y     <- y_top - grid::unit(0.15 * fs, "points") - (seq_len(n) - 1L) * lh -
+    as.numeric(seq_len(n) > 1L) * sep
   box   <- grid::rectGrob(
     x = edge - lab_w - grid::unit(1, "mm"), y = y_top,
-    width = lab_w + gap + val_w + grid::unit(2, "mm"), height = n * lh,
+    width = lab_w + gap + val_w + grid::unit(2, "mm"), height = n * lh + sep,
     hjust = 0, vjust = 1, name = "box",
     gp = grid::gpar(fill = grDevices::adjustcolor("white", 0.85), col = NA))
   txt <- function(s, x, y, hjust, gp, name)
@@ -2135,7 +2138,7 @@ plt_hte_cate <- function(x,
   if (length(cal_lab)) {
     q      <- plots[[1L]]
     corner <- "tr"
-    top    <- grid::unit(2.5, "mm")
+    top    <- grid::unit(3.5, "mm")
     if (type == "waterfall") {
       # The bottom right or the top left, whichever the bars and intervals
       # leave more room: below the right half of them, above the left half
