@@ -1,5 +1,12 @@
 # causalR (development version)
 
+* `plt_hte_sub()`, and so `save_hte()`, keeps the automatic ticks at both
+  ends of a given `axis_args$xlim`. `pretty()` builds ticks by
+  multiplication, so 3 * 0.1 = 0.30000000000000004 lay past a limit of 0.3
+  and an exact comparison dropped it: `xlim = c(-0.1, 0.3)` without
+  `xticks` labelled the axis only up to 20% (FTC M1 paper 8, 2026-12-04).
+  Ticks within rounding of a limit are now kept and set on it.
+
 * The calibration test of `plt_hte_cate()`, and so of panel A of
   `save_hte()`, sets "Calibration test" and the labels bold and
   right-aligned, so the colons line up, with the values plain after them,

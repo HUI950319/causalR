@@ -39,3 +39,21 @@ test_that("a wide enough xlim and the default auto range stay quiet", {
                                  axis_args = list(xlim = c(-1, 1)))))
   expect_no_warning(suppressMessages(plt_hte_sub(res, sub_var = "sex")))
 })
+
+# pretty() puts 3 * 0.1 = 0.30000000000000004 on the axis, just past a given
+# limit of 0.3, and an exact comparison dropped it: the axis of FTC M1 paper 8
+# (xlim = c(-0.1, 0.3)) stopped at 20% (2026-12-04).
+test_that("a given xlim keeps the automatic ticks at its ends", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- xlim_res()
+  ticks <- function(xlim) {
+    p <- suppressWarnings(suppressMessages(
+      plt_hte_sub(res, sub_var = "sex", axis_args = list(xlim = xlim))))
+    kids <- p$layers[[2]]$geom_params$grob$children
+    Filter(function(k) inherits(k, "xaxis"), kids)[[1L]]$label
+  }
+  expect_identical(ticks(c(-0.1, 0.3)), c("-10", "0", "10", "20", "30"))
+  expect_identical(ticks(c(-0.3, 0.1)), c("-30", "-20", "-10", "0", "10"))
+  expect_identical(ticks(c(-1, 1)), c("-100", "-50", "0", "50", "100"))
+})

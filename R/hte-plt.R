@@ -1433,7 +1433,11 @@ plt_hte_sub <- function(x,
       tk
     }
     if (!is.null(xlim)) {
-      ticks_at <- ticks_at[ticks_at >= xlim[1L] & ticks_at <= xlim[2L]]
+      # pretty() builds ticks by multiplication, so 3 * 0.1 lands a hair past
+      # a limit of 0.3: keep ticks within rounding of either end, set on it
+      tol <- sqrt(.Machine$double.eps) * diff(xlim)
+      ticks_at <- ticks_at[ticks_at >= xlim[1L] - tol & ticks_at <= xlim[2L] + tol]
+      ticks_at <- pmin(pmax(ticks_at, xlim[1L]), xlim[2L])
       if (length(ticks_at) < 2L) ticks_at <- xlim
     }
   }
