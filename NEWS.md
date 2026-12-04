@@ -7,8 +7,11 @@
   labels after "Higher with" / "Favours" (author, 2026-12-04, paper-pac PTC
   distant metastasis papers 5, 7 and 9, whose subgroup forest plots ran
   13-15 in wide on one-line labels and stretched the importance panel of the
-  `save_hte()` page to the same width; they now run 9-10 in). Short arm names
-  and labels set by hand are unchanged.
+  `save_hte()` page to the same width; they now run 9-10 in). The CATE axis
+  title of `plt_hte_cate()`, the `save_hte()` waterfall and the dependence
+  plots breaks the same way ("CATE: risk\nBeyond strap muscles - No gross
+  ETE"), which ran past the waterfall panel and under its tag (paper 9).
+  Short arm names and labels set by hand are unchanged.
 
 * `plt_hte_sub()`, and so `save_hte()`, draws the automatic axis (no
   `axis_args$xlim` or `xticks`) of RegR's forest plots

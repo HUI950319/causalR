@@ -84,7 +84,11 @@
                  binary     = "risk",
                  continuous = "mean")
   arms <- .hte_arm_names(a$cat_var, a$treated, ref)
-  sprintf("CATE: %s %s - %s", what, arms[1L], arms[2L])
+  # Long arm names go on a second line, as in plt_hte_sub(): on one line the
+  # y title of the save_hte() waterfall ran past its panel and under the tag
+  # (2026-12-04, paper-pac PTC distant metastasis paper 9)
+  sprintf("CATE: %s%s%s - %s", what,
+          if (sum(nchar(arms)) > 24L) "\n" else " ", arms[1L], arms[2L])
 }
 
 # Names of the two arms, treated first. An exposure whose levels read

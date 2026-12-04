@@ -1095,6 +1095,10 @@ test_that("long arm names break the count header, axis title and direction label
                     fp_texts(p)))
   pr <- plt_hte_sub(long, sub_var = "stage", measure = "OR")
   expect_true("Odds ratio,\nBeyond strap muscles vs No gross ETE" %in% fp_texts(pr))
+  # the CATE axis of save_hte()'s waterfall breaks the same way
+  expect_identical(causalR:::.hte_cate_label(long),
+                   "CATE: risk\nBeyond strap muscles - No gross ETE")
+  expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z - no z")
   # one-line labels set by hand stay one line, and the page is narrower than
   # with the same labels unbroken
   flat <- plt_hte_sub(long, sub_var = "stage",
