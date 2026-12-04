@@ -1,5 +1,17 @@
 # causalR (development version)
 
+* `plt_hte_sub()`, and so `save_hte()`, draws the automatic axis (no
+  `axis_args$xlim` or `xticks`) of RegR's forest plots
+  (`plt_eff2(axis_args = list(xlim = "auto"))`), so a paper's forest plots
+  read alike: for ratios and odds ratios ticks at the powers of two nearest
+  the outermost values (intervals from 1.2 to 6.0 read 0.5, 1, 2, 4, 8, not
+  0.5, 1, 2, 5, 10), for differences 3-5 evenly spaced round ticks on 0,
+  counted as printed (-2, 0, 2, 4 percentage points, not -1 to 4 in steps of
+  1); a range past the outer tick ends in a blank tick, so no interval hangs
+  off the axis line. PTC M1 forest plots narrowed from 12.2 to 10.9 in
+  (paper 6) and, on the risk-difference scale, from 10.3 to 8.1 in (paper 1;
+  2026-12-04). A given `xlim` keeps its ticks as before.
+
 * `get_hte()` gives `measure = "ratio"` and `"OR"` for the ATT, ATC and ATO
   as well as the ATE, and `plt_hte_sub()` draws them through its new
   `estimand` argument, after `measure` (`save_hte()` passes it in

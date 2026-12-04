@@ -738,7 +738,15 @@ plt_hte_dep <- function(x,
 #'   \describe{
 #'     \item{`xlim`}{`NULL` (default) or two increasing numbers giving the axis
 #'       range, on the scale of the estimates and positive for `"ratio"` and
-#'       `"OR"`; intervals running past it end in arrows.}
+#'       `"OR"`; intervals running past it end in arrows. With `xlim` and
+#'       `xticks` both `NULL` the axis is that of `RegR::plt_eff2(axis_args =
+#'       list(xlim = "auto"))`: for `"ratio"` and `"OR"` ticks at the powers
+#'       of two nearest the outermost values (every other one past five
+#'       ticks, joined by 1.5 times them below three: intervals from 1.2 to
+#'       6.0 read 1, 2, 4, 8); for `"diff"` 3-5 evenly spaced round ticks
+#'       with 0 on one of them, counted as printed (in percentage points when
+#'       `percent` applies). The range reaches every interval; past the outer
+#'       tick a blank tick carries the axis line to its end.}
 #'     \item{`xticks`}{`NULL` (default) or the axis ticks, on the scale of the
 #'       estimates.}
 #'     \item{`percent`}{`TRUE` (default) shows a difference of probabilities --
@@ -1419,8 +1427,92 @@ plt_hte_sub <- function(x,
 
   # ---- Axis -----------------------------------------------------------------
   zero <- if (log_x) 1 else 0
-  if (is.null(ticks_at)) {
-    rng <- if (is.null(xlim)) range(c(lower, upper, zero), na.rm = TRUE) else xlim
+  # Without `xlim` and `xticks` the axis is that of RegR's forest plots
+  # (plt_eff2(axis_args = list(xlim = "auto")), user 2026-11-11), so the
+  # papers' forest plots read alike: on a log axis ticks at the powers of two
+  # nearest the outermost values, thinned to every other one past five ticks
+  # and joined by 1.5 times the powers below three (CIs of 1.47 to 5.99 read
+  # 1, 2, 4, 8 instead of 1, 2, 5, 10); on a linear axis 3-5 evenly spaced
+  # round ticks with the reference line on one, the fewest decimals as
+  # printed. The range reaches every interval; where it runs past the outer
+  # tick, a blank tick carries the axis line to its end. A reference line at
+  # an end of the axis gets one more tick beyond it, for a direction label.
+  ends <- NULL
+  if (is.null(ticks_at) && is.null(xlim)) {
+    v <- c(lower, upper, mean, zero)
+    v <- v[is.finite(v) & (!log_x | v > 0)]
+    tol <- 1e-9
+    if (log_x) {
+      lo <- round(log2(min(v)))
+      hi <- round(log2(max(v)))
+      if (hi <= lo) hi <- lo + 1
+      rng <- c(min(2^lo, floor(min(v) * 100 + tol) / 100),
+               max(2^hi, ceiling(max(v) - tol)))
+      e <- seq(lo, hi)
+      if (length(e) > 5L) {
+        k <- 2L
+        repeat {
+          e <- seq(lo, hi)
+          e <- e[e %% k == 0]
+          if (length(e) <= 5L) break
+          k <- k + 1L
+        }
+        tk <- 2^e
+      } else if (length(e) < 3L) {
+        e  <- seq(floor(log2(rng[1L])), ceiling(log2(rng[2L])))
+        tk <- sort(c(2^e, 1.5 * 2^e))
+        tk <- tk[tk >= rng[1L] - tol & tk <= rng[2L] + tol]
+      } else {
+        tk <- 2^e
+      }
+      # a whole power of two: the label beside the reference line needs that
+      # room, and 0.75 below 1, 1.5, 2, 3 widened the page from 10.9 to 15 in
+      # to fit it (PTC M1 paper 6, 2026-12-04)
+      if (!is.null(dir_lab)) {
+        if (min(tk) >= 1) tk <- c(2^floor(log2(min(tk)) - 1), tk)
+        if (max(tk) <= 1) tk <- c(tk, 2^ceiling(log2(max(tk)) + 1))
+      }
+    } else {
+      rng <- c(floor(min(v) * 100 + tol) / 100,
+               ceiling(max(v) * 100 - tol) / 100) + 0
+      if (!(diff(rng) > 0)) rng <- range(pretty(c(v, zero)))
+      decimals <- function(x) {
+        s <- format(k_x * x, scientific = FALSE, trim = TRUE, digits = 15)
+        max(nchar(sub("0+$", "", sub("^[^.]*\\.?", "", s))))
+      }
+      tk <- NULL
+      key_best <- NULL
+      for (step in c(1000, 500, 250, 200, 100, 50, 25, 20, 10, 5, 2.5, 2, 1,
+                     0.5, 0.25, 0.2, 0.1, 0.05, 0.025, 0.02, 0.01, 0.005,
+                     0.0025, 0.002, 0.001, 5e-04, 2.5e-04, 2e-04, 1e-04)) {
+        from <- ceiling(rng[1L] / step - tol) * step
+        to   <- floor(rng[2L] / step + tol) * step
+        if (from > to + tol) next
+        cand <- round(seq(from, to, by = step), 10L) + 0
+        if (length(cand) < 3L || length(cand) > 5L) next
+        # the reference line on a tick, then at most one decimal as printed,
+        # then the fewest ticks
+        key <- c(!any(abs(cand - zero) < tol),
+                 max(decimals(cand) - 1L, 0L), length(cand))
+        d <- if (is.null(key_best)) 1L else which(key != key_best)
+        if (is.null(key_best) || (length(d) && key[d[1L]] < key_best[d[1L]])) {
+          tk <- cand
+          key_best <- key
+        }
+      }
+      if (is.null(tk)) tk <- pretty(rng, n = 4)
+      if (!is.null(dir_lab) && length(tk) > 1L) {
+        step <- tk[2L] - tk[1L]
+        if (min(tk) >= 0) tk <- c(min(tk) - step, tk)
+        if (max(tk) <= 0) tk <- c(tk, max(tk) + step)
+      }
+    }
+    ticks_at <- tk
+    rng <- range(c(rng, tk))
+    ends <- c(if (rng[1L] < min(tk) - tol) rng[1L],
+              if (rng[2L] > max(tk) + tol) rng[2L])
+  } else if (is.null(ticks_at)) {
+    rng <- xlim
     ticks_at <- if (log_x) {
       cand <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100)
       tk <- cand[cand >= max(c(cand[cand <= rng[1L]], cand[1L])) &
@@ -1487,6 +1579,14 @@ plt_hte_sub <- function(x,
   }
   # 1, not 1.00; percentage points when `percent` applies
   attr(ticks_at, "labels") <- as.character(round(k_x * ticks_at, 8))
+  # Blank range ends go last, labelled " ": grid drops a tick label that
+  # overlaps one drawn before it, and an empty "" hides every label (RegR
+  # plt_eff2()).
+  if (length(ends)) {
+    tick_lab <- c(attr(ticks_at, "labels"), rep(" ", length(ends)))
+    ticks_at <- c(as.numeric(ticks_at), ends)
+    attr(ticks_at, "labels") <- tick_lab
+  }
   if (is.null(xlab))
     xlab <- if (log_x) {
       sprintf("%s%s, %s vs %s", lab,

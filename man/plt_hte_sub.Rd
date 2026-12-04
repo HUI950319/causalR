@@ -147,7 +147,14 @@ unknown or duplicated fields are rejected.
 \describe{
 \item{\code{xlim}}{\code{NULL} (default) or two increasing numbers giving the axis
 range, on the scale of the estimates and positive for \code{"ratio"} and
-\code{"OR"}; intervals running past it end in arrows.}
+\code{"OR"}; intervals running past it end in arrows. With \code{xlim} and
+\code{xticks} both \code{NULL} the axis is that of \code{RegR::plt_eff2(axis_args = list(xlim = "auto"))}: for \code{"ratio"} and \code{"OR"} ticks at the powers
+of two nearest the outermost values (every other one past five
+ticks, joined by 1.5 times them below three: intervals from 1.2 to
+6.0 read 1, 2, 4, 8); for \code{"diff"} 3-5 evenly spaced round ticks
+with 0 on one of them, counted as printed (in percentage points when
+\code{percent} applies). The range reaches every interval; past the outer
+tick a blank tick carries the axis line to its end.}
 \item{\code{xticks}}{\code{NULL} (default) or the axis ticks, on the scale of the
 estimates.}
 \item{\code{percent}}{\code{TRUE} (default) shows a difference of probabilities --

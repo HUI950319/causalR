@@ -507,9 +507,38 @@ test_that("measure = 'ratio' averages the arm scores on a log axis", {
   expect_equal(sg$estimate[sg$level == "II"], mean(s$g1[idx]) / mean(s$g0[idx]))
   # forestplot logs the axis, labelled on the ratio scale
   ax <- fp_grobs(p, "xaxis")[[1L]]
-  expect_equal(ax$at, log(as.numeric(ax$label)))
+  k  <- ax$label != " "        # blank ticks carry the axis line to its range
+  expect_equal(ax$at[k], log(as.numeric(ax$label[k])))
   expect_true("1" %in% ax$label)
   expect_identical(fp_headers(p)[3], "Risk ratio")
+})
+
+test_that("the automatic axis is that of RegR's forest plots", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- dep_res()
+  axis_of <- function(measure, f, m, all)
+    fp_grobs(plt_hte_sub(res, sub_var = "sex", measure = measure,
+                         effect = list(sex = c(F = f, M = m), "All patients" = all)),
+             "xaxis")[[1L]]
+  # ratios: the powers of two nearest the outermost values, one more below 1
+  # for the direction label (1, 2, 5, 10 before)
+  a <- axis_of("ratio", "1.47 (1.20, 1.80)", "4.68 (3.66, 5.99)", "2.50 (2.00, 3.10)")
+  expect_identical(a$label, c("0.5", "1", "2", "4", "8"))
+  expect_equal(a$at, log(c(0.5, 1, 2, 4, 8)))
+  # a range past the outer tick ends in a blank tick, so no interval hangs
+  # off the axis line
+  a <- axis_of("ratio", "1.83 (1.60, 2.09)", "3.66 (2.99, 4.48)", "2.26 (2.03, 2.52)")
+  expect_identical(a$label, c("0.5", "1", "2", "4", " "))
+  expect_equal(a$at, log(c(0.5, 1, 2, 4, 5)))
+  # below three powers, 1.5 times them join
+  a <- axis_of("ratio", "1.34 (1.08, 1.65)", "2.20 (1.72, 2.82)", "1.62 (1.38, 1.90)")
+  expect_identical(a$label, c("0.5", "1", "1.5", "2", "3"))
+  # differences: 3-5 evenly spaced round ticks on 0, as printed in percent
+  # (-1, 0, 1, 2, 3, 4 before)
+  a <- axis_of("diff", "0.017 (0.014, 0.020)", "0.028 (0.021, 0.035)", "0.021 (0.018, 0.024)")
+  expect_identical(a$label, c("-2", "0", "2", "4"))
+  expect_equal(a$at, c(-0.02, 0, 0.02, 0.04))
 })
 
 test_that("overall, show_n, show_pvalue and show_pinter set the rows and columns", {
@@ -982,7 +1011,8 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
                    sprintf("%.1f (%.1f, %.1f)", 100 * ov$estimate,
                            100 * ov$conf.low, 100 * ov$conf.high))
   ax <- fp_grobs(p, "xaxis")[[1L]]
-  expect_identical(ax$label, as.character(round(100 * ax$at, 8)))
+  k  <- ax$label != " "
+  expect_identical(ax$label[k], as.character(round(100 * ax$at[k], 8)))
   # z is 0/1, so the arms are named after it
   expect_true("Risk difference (%), z - no z" %in% fp_texts(p))
   expect_true(all(c("Higher with no z", "Higher with z") %in% fp_texts(p)))
