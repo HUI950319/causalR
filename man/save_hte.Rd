@@ -7,7 +7,7 @@
 save_hte(
   x,
   sub_var,
-  panel = c("auto", "importance", "cate"),
+  panel = c("auto", "importance", "cate", "none"),
   name_map = NULL,
   sub_args = list(show_n = TRUE, fixed_size = TRUE, row_height = 0.5, ci_shape =
     c("normal", "summary")),
@@ -29,7 +29,10 @@ top panel.}
 \item{panel}{The top panel. \code{"auto"} (default) draws the importance bars
 when \code{sub_var} is among the three most important variables of
 \code{x$importance}, and the CATE waterfall otherwise; \code{"importance"} and
-\code{"cate"} draw one of them.}
+\code{"cate"} draw one of them. \code{"none"} draws the forest plot alone, untagged
+and at its own size, for a paper that reports a ratio or odds ratio:
+both top panels are on the difference scale. \code{imp_args}, \code{cate_args} and
+\code{top_height} are then not used.}
 
 \item{name_map}{\code{NULL} (default) or the display names of variables and
 levels, passed as \code{name_map} to \code{\link[=plt_hte_sub]{plt_hte_sub()}} and
@@ -107,7 +110,8 @@ forest the \code{\link[=get_hte]{get_hte()}} result records ("causal forest" for
 outcomes).}
 }
 \value{
-A \pkg{patchwork} of the two panels, with \code{attr(p, "plot_size")}
+A \pkg{patchwork} of the two panels, or with \code{panel = "none"} the
+plot of \code{\link[=plt_hte_sub]{plt_hte_sub()}}, with \code{attr(p, "plot_size")}
 the \code{c(width, height)} of the page in inches and, under a CATE
 waterfall, \code{attr(p, "cate_range")} that of \code{\link[=plt_hte_cate]{plt_hte_cate()}}. If \code{save}
 is non-empty, the figure is also written to PDF through
@@ -128,7 +132,8 @@ importance bars, or 1.2 in under the CATE waterfall, whose axis title and
 tick labels push the forest plot to the right. The height is the top
 panel, the forest plot and 0.6 in of margins. Each panel has a margin of 20
 points at the top and left, and the panels are tagged A and B outside their
-top left corner.
+top left corner. With \code{panel = "none"} the page is the forest plot's own
+size.
 }
 
 \examples{

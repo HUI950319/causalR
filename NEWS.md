@@ -13,6 +13,12 @@
   ATO, 0.45 in the logistic interaction model and 0.45 with PSweight's
   augmented overlap weights (2026-12-04).
 
+* `save_hte(panel = "none")` draws the subgroup forest plot alone, untagged
+  and at its own size, with the palette of `color`, the two-line survival
+  headers and the titles completed from `RegR::set_paper()`. Both top panels
+  are on the difference scale, which papers reporting only odds ratios leave
+  out (PTC M1 papers 1, 2, 3 and 8, 2026-12-04).
+
 * `plt_hte_sub()`, and so `save_hte()`, keeps the automatic ticks at both
   ends of a given `axis_args$xlim`. `pretty()` builds ticks by
   multiplication, so 3 * 0.1 = 0.30000000000000004 lay past a limit of 0.3

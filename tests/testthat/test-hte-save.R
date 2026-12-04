@@ -149,6 +149,23 @@ test_that("the page is the forest plot's width plus the margin of the top panel"
                unname(c(sz[[1]] + 0.5, 4.1 + sz[[2]] + 0.6)))
 })
 
+test_that("panel = 'none' gives the forest plot alone at its own size", {
+  res <- save_res()
+  out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "none",
+                                      color = "PiYG"))
+  sz  <- attr(suppressWarnings(do.call(plt_hte_sub, out$args)), "plot_size")
+  expect_false(inherits(out$plot, "patchwork"))
+  expect_s3_class(out$plot, "ggplot")
+  expect_equal(unname(attr(out$plot, "plot_size")), unname(sz))
+  expect_named(attr(out$plot, "plot_size"), c("width", "height"))
+  expect_identical(out$args$box_col, UtilsR::pal_get("PiYG")[c(3L, 9L)])
+  expect_identical(out$args$xlab, "Difference in 5-year DSS (%),\nPORT - no PORT")
+  # a survival forest has the ATE only
+  expect_error(suppressWarnings(save_hte(res, sub_var = "sex", panel = "none",
+                                         sub_args = list(estimand = "ATO"))),
+               "ATE only")
+})
+
 test_that("panel = 'auto' draws the importance bars only for a top-three variable", {
   skip_if_not_installed("MLR")
   res  <- save_res()

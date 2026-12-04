@@ -24,7 +24,10 @@
 #' @param panel The top panel. `"auto"` (default) draws the importance bars
 #'   when `sub_var` is among the three most important variables of
 #'   `x$importance`, and the CATE waterfall otherwise; `"importance"` and
-#'   `"cate"` draw one of them.
+#'   `"cate"` draw one of them. `"none"` draws the forest plot alone, untagged
+#'   and at its own size, for a paper that reports a ratio or odds ratio:
+#'   both top panels are on the difference scale. `imp_args`, `cate_args` and
+#'   `top_height` are then not used.
 #' @param name_map `NULL` (default) or the display names of variables and
 #'   levels, passed as `name_map` to [plt_hte_sub()] and
 #'   `MLR::plt_bar_per()`. The map recorded by `RegR::set_paper(name_map = )` follows a map given
@@ -102,9 +105,11 @@
 #' tick labels push the forest plot to the right. The height is the top
 #' panel, the forest plot and 0.6 in of margins. Each panel has a margin of 20
 #' points at the top and left, and the panels are tagged A and B outside their
-#' top left corner.
+#' top left corner. With `panel = "none"` the page is the forest plot's own
+#' size.
 #'
-#' @return A \pkg{patchwork} of the two panels, with `attr(p, "plot_size")`
+#' @return A \pkg{patchwork} of the two panels, or with `panel = "none"` the
+#'   plot of [plt_hte_sub()], with `attr(p, "plot_size")`
 #'   the `c(width, height)` of the page in inches and, under a CATE
 #'   waterfall, `attr(p, "cate_range")` that of [plt_hte_cate()]. If `save`
 #'   is non-empty, the figure is also written to PDF through
@@ -146,7 +151,7 @@
 #' @export
 save_hte <- function(x,
                      sub_var,
-                     panel      = c("auto", "importance", "cate"),
+                     panel      = c("auto", "importance", "cate", "none"),
                      name_map   = NULL,
                      sub_args   = list(show_n = TRUE, fixed_size = TRUE,
                                        row_height = 0.5,
@@ -247,7 +252,7 @@ save_hte <- function(x,
                      c(list(quote(imp), name_map = name_map), imp_args))
     h_top <- 4.1
     w_pad <- 0.5
-  } else {
+  } else if (panel == "cate") {
     p_top <- do.call(plt_hte_cate, c(list(quote(x)), cate_args))
     rng   <- attr(p_top, "cate_range")
     p_top <- p_top + ggplot2::labs(caption = NULL)
@@ -258,13 +263,17 @@ save_hte <- function(x,
   if (!is.null(top_height)) h_top <- top_height
 
   sz <- attr(p_sub, "plot_size")
-  p  <- (p_top + p_sub +
-           patchwork::plot_layout(ncol = 1, heights = c(h_top, sz[[2L]])) &
-           ggplot2::theme(plot.margin = ggplot2::margin(20, 5.5, 5.5, 20)))
-  p  <- UtilsR::fmt_strip(p, strip = FALSE)
-  p  <- UtilsR::fmt_tag(p, label_position = "tl-out")
-
-  size <- c(width = sz[[1L]] + w_pad, height = h_top + sz[[2L]] + 0.6)
+  if (panel == "none") {
+    p    <- p_sub
+    size <- c(width = sz[[1L]], height = sz[[2L]])
+  } else {
+    p  <- (p_top + p_sub +
+             patchwork::plot_layout(ncol = 1, heights = c(h_top, sz[[2L]])) &
+             ggplot2::theme(plot.margin = ggplot2::margin(20, 5.5, 5.5, 20)))
+    p  <- UtilsR::fmt_strip(p, strip = FALSE)
+    p  <- UtilsR::fmt_tag(p, label_position = "tl-out")
+    size <- c(width = sz[[1L]] + w_pad, height = h_top + sz[[2L]] + 0.6)
+  }
   attr(p, "plot_size")  <- size
   attr(p, "cate_range") <- rng
   if (!is.null(save) && length(save) > 0L) {
