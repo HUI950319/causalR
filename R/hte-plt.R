@@ -716,7 +716,8 @@ plt_hte_dep <- function(x,
 #'   \describe{
 #'     \item{`label`}{The label column. Default `"Subgroup"`.}
 #'     \item{`count`}{The patients per arm. Default `"N (<treated> /
-#'       <reference>)"`, e.g. `"N (1 / 0)"`.}
+#'       <reference>)"`, e.g. `"N (1 / 0)"`, broken after the slash when the
+#'       two arm names run over 24 characters together.}
 #'     \item{`effect`}{The estimate column. The default names the measure, and
 #'       `%` when `axis_args$percent` applies, e.g. `"3-year DSS difference,
 #'       %"` for a survival probability at `time = 36` or `"Risk ratio"`; the
@@ -730,7 +731,11 @@ plt_hte_dep <- function(x,
 #'   `"Difference in 3-year DSS (%), NACT - no NACT"`. An exposure whose two
 #'   levels read yes / no (`Yes`/`No`, `1`/`0`, `TRUE`/`FALSE`, in any case) is
 #'   named after `cat_var`, as here, also when the treated level is the "no"
-#'   one (`"no NACT - NACT"`); otherwise its levels name the arms.
+#'   one (`"no NACT - NACT"`); otherwise its levels name the arms. Arm names
+#'   over 24 characters together go on a second line
+#'   (`"Risk difference (%),\nBeyond strap muscles - No gross ETE"`), as do
+#'   those of the count header and the direction labels, so long names do not
+#'   widen the plot.
 #' @param axis_args Named list of axis settings, as `axis_args` of
 #'   `RegR::plt_eff2()`; the defaults are written out in the usage above. A
 #'   partial list is merged over them, so only the fields given change;
@@ -762,7 +767,9 @@ plt_hte_dep <- function(x,
 #'       a difference, left of 1 for an event risk or odds ratio, right of 1 for
 #'       an RMST ratio -- e.g. `"Favours no NACT"` and `"Favours NACT"`;
 #'       otherwise which arm has the higher value, e.g. `"Higher with no z"` and
-#'       `"Higher with z"`. The arms are named as in `xlab`. A pinned plot
+#'       `"Higher with z"`. The arms are named as in `xlab`; long arm names
+#'       (see `xlab`) go under the words, `"Higher with\nNo gross ETE"`,
+#'       when the header has two lines. A pinned plot
 #'       (`fixed_size = TRUE`) widens the forest column so that both fit. With
 #'       automatic ticks (`xticks` and `xlim` both `NULL`), an axis that would
 #'       end at the reference line gets one more tick beyond it to make room.}
@@ -1296,13 +1303,19 @@ plt_hte_sub <- function(x,
     OR    = switch(scale, S = "Event odds ratio", binary = "Odds ratio"))
   # An exposure whose levels read yes / no is named after its column
   arms <- .hte_arm_names(a$cat_var, a$treated, ref)
+  # Long arm names (over 24 characters together, e.g. "Beyond strap muscles"
+  # and "No gross ETE") break the default count header, axis title and
+  # direction labels onto two lines: on one line they widened the forest plot
+  # to 13-15 in and the save_hte() page with it (2026-12-04, paper-pac PTC
+  # distant metastasis papers 5, 7 and 9).
+  wrap <- sum(nchar(arms)) > 24L
   # Left and right of the reference line: the arm a survival effect favours
   # (an event risk ratio below 1 favours the treated arm), otherwise the arm
   # with the higher value
+  dir_pre  <- if (scale %in% c("S", "RMST")) "Favours" else "Higher with"
+  dir_arms <- if (scale == "S" && log_x) arms else rev(arms)
   dir_lab <- if (isTRUE(direction_labels)) {
-    left_treated <- scale == "S" && log_x
-    paste(if (scale %in% c("S", "RMST")) "Favours" else "Higher with",
-          if (left_treated) arms else rev(arms))
+    paste(dir_pre, dir_arms)
   } else if (is.character(direction_labels)) {
     direction_labels
   }
@@ -1379,12 +1392,17 @@ plt_hte_sub <- function(x,
   hd <- function(key, auto) if (is.null(heads[[key]])) auto else heads[[key]]
   head <- strsplit(c(hd("label", "Subgroup"),
                      if (!isFALSE(show_n))
-                       hd("count", sprintf("N (%s / %s)", a$treated, ref)),
+                       hd("count", sprintf(if (wrap) "N (%s /\n%s)" else "N (%s / %s)",
+                                           a$treated, ref)),
                      hd("effect", paste0(lab, if (pct) ", %")),
                      if (show_pvalue) hd("p.value", "P"),
                      if (show_pinter) hd("p.interaction", "P for interaction")),
                    "\n", fixed = TRUE)
   n_line   <- max(lengths(head), 1L)
+  # The direction labels stand on the last header line, so they take two
+  # lines only when the header has room for them
+  if (isTRUE(direction_labels) && wrap && n_line >= 2L)
+    dir_lab <- paste0(dir_pre, "\n", dir_arms)
   cex_bold <- 0.88 + 1 / 12
   n_hdr <- as.integer(ceiling(((n_line - 1) * 1.2 * cex_bold / 6 +
                                  min(row_height, 0.3)) / row_height - 1e-8))
@@ -1589,13 +1607,13 @@ plt_hte_sub <- function(x,
   }
   if (is.null(xlab))
     xlab <- if (log_x) {
-      sprintf("%s%s, %s vs %s", lab,
+      sprintf("%s%s,%s%s vs %s", lab,
               if (scale == "S") sprintf(" at %s years", t_y) else "",
-              arms[1L], arms[2L])
+              if (wrap) "\n" else " ", arms[1L], arms[2L])
     } else {
-      sprintf("%s%s, %s - %s",
+      sprintf("%s%s,%s%s - %s",
               if (scale == "S") sprintf("Difference in %s-year DSS", t_y) else lab,
-              if (pct) " (%)" else "", arms[1L], arms[2L])
+              if (pct) " (%)" else "", if (wrap) "\n" else " ", arms[1L], arms[2L])
     }
 
   # ---- forestplot, styled as RegR::plt_eff2() -------------------------------

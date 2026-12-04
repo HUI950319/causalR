@@ -124,7 +124,8 @@ lines, a row per line at the default \code{0.3} -- and the other headers and
 the direction labels stand on its last line.
 \describe{
 \item{\code{label}}{The label column. Default \code{"Subgroup"}.}
-\item{\code{count}}{The patients per arm. Default \code{"N (<treated> / <reference>)"}, e.g. \code{"N (1 / 0)"}.}
+\item{\code{count}}{The patients per arm. Default \code{"N (<treated> / <reference>)"}, e.g. \code{"N (1 / 0)"}, broken after the slash when the
+two arm names run over 24 characters together.}
 \item{\code{effect}}{The estimate column. The default names the measure, and
 \verb{\%} when \code{axis_args$percent} applies, e.g. \code{"3-year DSS difference, \%"} for a survival probability at \code{time = 36} or \code{"Risk ratio"}; the
 interval level is not named.}
@@ -138,7 +139,11 @@ names the measure and the comparison, treated arm first, e.g.
 \code{"Difference in 3-year DSS (\%), NACT - no NACT"}. An exposure whose two
 levels read yes / no (\code{Yes}/\code{No}, \code{1}/\code{0}, \code{TRUE}/\code{FALSE}, in any case) is
 named after \code{cat_var}, as here, also when the treated level is the "no"
-one (\code{"no NACT - NACT"}); otherwise its levels name the arms.}
+one (\code{"no NACT - NACT"}); otherwise its levels name the arms. Arm names
+over 24 characters together go on a second line
+(\code{"Risk difference (\%),\\nBeyond strap muscles - No gross ETE"}), as do
+those of the count header and the direction labels, so long names do not
+widen the plot.}
 
 \item{axis_args}{Named list of axis settings, as \code{axis_args} of
 \code{RegR::plt_eff2()}; the defaults are written out in the usage above. A
@@ -170,7 +175,9 @@ outcome, which arm each side favours -- right of 0 the treated arm for
 a difference, left of 1 for an event risk or odds ratio, right of 1 for
 an RMST ratio -- e.g. \code{"Favours no NACT"} and \code{"Favours NACT"};
 otherwise which arm has the higher value, e.g. \code{"Higher with no z"} and
-\code{"Higher with z"}. The arms are named as in \code{xlab}. A pinned plot
+\code{"Higher with z"}. The arms are named as in \code{xlab}; long arm names
+(see \code{xlab}) go under the words, \code{"Higher with\\nNo gross ETE"},
+when the header has two lines. A pinned plot
 (\code{fixed_size = TRUE}) widens the forest column so that both fit. With
 automatic ticks (\code{xticks} and \code{xlim} both \code{NULL}), an axis that would
 end at the reference line gets one more tick beyond it to make room.}

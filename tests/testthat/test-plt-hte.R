@@ -1080,6 +1080,35 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
                "`axis_args$direction_labels`", fixed = TRUE)
 })
 
+test_that("long arm names break the count header, axis title and direction labels", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- dep_res()
+  long <- res
+  long$data$z <- factor(ifelse(res$data$z == 1, "Beyond strap muscles", "No gross ETE"),
+                        levels = c("No gross ETE", "Beyond strap muscles"))
+  attr(long, "analysis")$treated <- "Beyond strap muscles"
+  p <- plt_hte_sub(long, sub_var = "stage")
+  expect_identical(fp_headers(p)[2], "N (Beyond strap muscles /\nNo gross ETE)")
+  expect_true("Risk difference (%),\nBeyond strap muscles - No gross ETE" %in% fp_texts(p))
+  expect_true(all(c("Higher with\nNo gross ETE", "Higher with\nBeyond strap muscles") %in%
+                    fp_texts(p)))
+  pr <- plt_hte_sub(long, sub_var = "stage", measure = "OR")
+  expect_true("Odds ratio,\nBeyond strap muscles vs No gross ETE" %in% fp_texts(pr))
+  # one-line labels set by hand stay one line, and the page is narrower than
+  # with the same labels unbroken
+  flat <- plt_hte_sub(long, sub_var = "stage",
+                      header_list = list(count = "N (Beyond strap muscles / No gross ETE)"),
+                      xlab = "Risk difference (%), Beyond strap muscles - No gross ETE")
+  expect_true(all(c("Higher with No gross ETE", "Higher with Beyond strap muscles") %in%
+                    fp_texts(flat)))
+  expect_lt(attr(p, "plot_size")[["width"]], attr(flat, "plot_size")[["width"]])
+  # short arm names keep one line (z / no z, as in the test above)
+  q <- plt_hte_sub(res, sub_var = "stage")
+  expect_true("Risk difference (%), z - no z" %in% fp_texts(q))
+  expect_identical(fp_headers(q)[2], "N (1 / 0)")
+})
+
 test_that("a header of several lines is one block at the line spacing of its type", {
   skip_if_not_installed("forestplot")
   skip_if_not_installed("ggplotify")

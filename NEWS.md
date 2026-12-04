@@ -1,5 +1,15 @@
 # causalR (development version)
 
+* `plt_hte_sub()`, and so `save_hte()`, breaks long arm names onto two lines
+  (over 24 characters together, such as "Beyond strap muscles" and "No gross
+  ETE"): the default count header after the slash, the default axis title
+  before the arms and, when the header has two lines, the default direction
+  labels after "Higher with" / "Favours" (author, 2026-12-04, paper-pac PTC
+  distant metastasis papers 5, 7 and 9, whose subgroup forest plots ran
+  13-15 in wide on one-line labels and stretched the importance panel of the
+  `save_hte()` page to the same width; they now run 9-10 in). Short arm names
+  and labels set by hand are unchanged.
+
 * `plt_hte_sub()`, and so `save_hte()`, draws the automatic axis (no
   `axis_args$xlim` or `xticks`) of RegR's forest plots
   (`plt_eff2(axis_args = list(xlim = "auto"))`), so a paper's forest plots
