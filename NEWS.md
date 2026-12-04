@@ -1,5 +1,12 @@
 # causalR (development version)
 
+* `save_hte()` gives the CATE waterfall 0.43 of the page width, at least
+  3.6 in, where it always took 3.6 in (author, 2026-12-04): paper-pac FTC
+  distant metastasis papers 3 and 4 had been set by hand to 4.5 and 4.6 in
+  on 10.2 and 10.8 in pages, as the long CATE axis title ran past a 3.6 in
+  panel, and PTC paper 9 goes from 11.6 x 7.8 to 11.6 x 9.2 in. A given
+  `top_height` is unchanged.
+
 * `save_hte()` gives the importance bars 0.52 of the page width, at least
   4.1 in, where they always took 4.1 in (author, 2026-12-04, who preferred
   paper-pac FTC distant metastasis paper 6, 5 in on a 9.6 in page): a wide

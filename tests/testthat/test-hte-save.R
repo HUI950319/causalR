@@ -135,8 +135,12 @@ test_that("the page is the forest plot's width plus the margin of the top panel"
   res <- save_res()
   sub <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "cate"))
   sz  <- attr(suppressWarnings(do.call(plt_hte_sub, sub$args)), "plot_size")
+  # the CATE waterfall takes 0.43 of the page width, at least 3.6 in (FTC M1
+  # papers 3 and 4 were set by hand to 4.5 and 4.6 in on 10.2 and 10.8 in pages)
+  wc <- sz[[1]] + 1.2
+  expect_gt(wc, 3.6 / 0.43)
   expect_equal(unname(attr(sub$plot, "plot_size")),
-               unname(c(sz[[1]] + 1.2, 3.6 + sz[[2]] + 0.6)))
+               unname(c(wc, round(0.43 * wc, 1) + sz[[2]] + 0.6)))
   expect_named(attr(sub$plot, "plot_size"), c("width", "height"))
 
   tall <- suppressWarnings(save_hte(res, sub_var = "sex", panel = "cate",

@@ -76,7 +76,7 @@
 #' @param top_height `NULL` (default) or a single positive number: the height
 #'   of the top panel in inches. `NULL` gives the importance bars 0.52 of the
 #'   page width, at least 4.1 in (5 in on a 9.6 in page), and the CATE
-#'   waterfall 3.6 in.
+#'   waterfall 0.43 of it, at least 3.6 in (4.6 in on a 10.8 in page).
 #' @param color `NULL` (default) or one palette for the three plots, of at
 #'   least 9 colours: a palette name of `UtilsR::pal_get()` -- an RColorBrewer
 #'   palette such as `"PiYG"`, or any name `UtilsR::pal_list()` shows -- or a
@@ -261,9 +261,11 @@ save_hte <- function(x,
     p_top <- do.call(plt_hte_cate, c(list(quote(x)), cate_args))
     rng   <- attr(p_top, "cate_range")
     p_top <- p_top + ggplot2::labs(caption = NULL)
-    h_top <- 3.6
     # the waterfall's axis title and tick labels push the forest plot right
     w_pad <- 1.2
+    # 0.43 of the page width, at least 3.6 in, as FTC M1 papers 3 and 4 were
+    # set by hand (4.5 and 4.6 in on 10.2 and 10.8 in pages; author, 2026-12-04)
+    h_top <- max(3.6, round(0.43 * (sz[[1L]] + w_pad), 1))
   }
   if (!is.null(top_height)) h_top <- top_height
 
