@@ -83,8 +83,9 @@ in the figure legend; \code{attr(p, "cate_range")} keeps the patients it
 counts beyond the axis.}
 
 \item{top_height}{\code{NULL} (default) or a single positive number: the height
-of the top panel in inches. \code{NULL} gives 4.1 in to the importance bars
-and 3.6 in to the CATE waterfall.}
+of the top panel in inches. \code{NULL} gives the importance bars 0.52 of the
+page width, at least 4.1 in (5 in on a 9.6 in page), and the CATE
+waterfall 3.6 in.}
 
 \item{color}{\code{NULL} (default) or one palette for the three plots, of at
 least 9 colours: a palette name of \code{UtilsR::pal_get()} -- an RColorBrewer

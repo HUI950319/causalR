@@ -74,8 +74,9 @@
 #'   in the figure legend; `attr(p, "cate_range")` keeps the patients it
 #'   counts beyond the axis.
 #' @param top_height `NULL` (default) or a single positive number: the height
-#'   of the top panel in inches. `NULL` gives 4.1 in to the importance bars
-#'   and 3.6 in to the CATE waterfall.
+#'   of the top panel in inches. `NULL` gives the importance bars 0.52 of the
+#'   page width, at least 4.1 in (5 in on a 9.6 in page), and the CATE
+#'   waterfall 3.6 in.
 #' @param color `NULL` (default) or one palette for the three plots, of at
 #'   least 9 colours: a palette name of `UtilsR::pal_get()` -- an RColorBrewer
 #'   palette such as `"PiYG"`, or any name `UtilsR::pal_list()` shows -- or a
@@ -247,11 +248,15 @@ save_hte <- function(x,
                    c(list(quote(x), sub_var = sub_var, name_map = name_map),
                      sub_args))
   rng <- NULL
+  sz  <- attr(p_sub, "plot_size")
   if (panel == "importance") {
     p_top <- do.call(MLR::plt_bar_per,
                      c(list(quote(imp), name_map = name_map), imp_args))
-    h_top <- 4.1
     w_pad <- 0.5
+    # The bars take 0.52 of the page width, at least 4.1 in: a fixed 4.1 in
+    # made a wide page a flat one (author, 2026-12-04, who preferred paper-pac
+    # FTC M1 paper 6 at 5 in on a 9.6 in page)
+    h_top <- max(4.1, round(0.52 * (sz[[1L]] + w_pad), 1))
   } else if (panel == "cate") {
     p_top <- do.call(plt_hte_cate, c(list(quote(x)), cate_args))
     rng   <- attr(p_top, "cate_range")
@@ -262,7 +267,6 @@ save_hte <- function(x,
   }
   if (!is.null(top_height)) h_top <- top_height
 
-  sz <- attr(p_sub, "plot_size")
   if (panel == "none") {
     p    <- p_sub
     size <- c(width = sz[[1L]], height = sz[[2L]])

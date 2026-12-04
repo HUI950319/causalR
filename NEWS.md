@@ -1,5 +1,12 @@
 # causalR (development version)
 
+* `save_hte()` gives the importance bars 0.52 of the page width, at least
+  4.1 in, where they always took 4.1 in (author, 2026-12-04, who preferred
+  paper-pac FTC distant metastasis paper 6, 5 in on a 9.6 in page): a wide
+  page was a flat one, and PTC papers 5 and 7 went from 9.6 x 8.3 to
+  9.6 x 9.2 in and 10.6 x 8.3 to 10.6 x 9.7 in. A given `top_height`, the
+  CATE waterfall (3.6 in) and `panel = "none"` are unchanged.
+
 * `plt_hte_sub()`, and so `save_hte()`, breaks long arm names onto two lines
   (over 24 characters together, such as "Beyond strap muscles" and "No gross
   ETE"): the default count header after the slash, the default axis title

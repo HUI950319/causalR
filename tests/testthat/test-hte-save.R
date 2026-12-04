@@ -145,8 +145,15 @@ test_that("the page is the forest plot's width plus the margin of the top panel"
 
   skip_if_not_installed("MLR")
   imp <- suppressWarnings(save_hte(res, sub_var = "sex", panel = "importance"))
+  # the importance bars take 0.52 of the page width, at least 4.1 in, so a
+  # wide page is not a flat one (FTC M1 paper 6: 5 in on a 9.6 in page)
+  w <- sz[[1]] + 0.5
+  expect_gt(w, 4.1 / 0.52)
   expect_equal(unname(attr(imp, "plot_size")),
-               unname(c(sz[[1]] + 0.5, 4.1 + sz[[2]] + 0.6)))
+               unname(c(w, round(0.52 * w, 1) + sz[[2]] + 0.6)))
+  imp5 <- suppressWarnings(save_hte(res, sub_var = "sex", panel = "importance",
+                                    top_height = 5))
+  expect_equal(unname(attr(imp5, "plot_size")[2]), 5 + sz[[2]] + 0.6)
 })
 
 test_that("panel = 'none' gives the forest plot alone at its own size", {
