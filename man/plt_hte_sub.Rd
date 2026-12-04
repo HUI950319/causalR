@@ -8,6 +8,7 @@ plt_hte_sub(
   x,
   sub_var = NULL,
   measure = c("diff", "ratio", "OR"),
+  estimand = c("ATE", "ATT", "ATC", "ATO"),
   conf_level = 0.95,
   effect = NULL,
   overall = TRUE,
@@ -51,6 +52,13 @@ otherwise add it with \code{get_hte(sub_var = )}.}
 an outcome probability, a binary outcome or \eqn{S(t)}.
 Relative effects do not support forests with sample weights or clusters.}
 
+\item{estimand}{One of \code{"ATE"} (default), \code{"ATT"}, \code{"ATC"} or \code{"ATO"}, the
+estimand of every row, as in \code{\link[=get_hte]{get_hte()}}: grf's own estimate for
+\code{"diff"}, and the arm scores tilted to the treated, the controls or the
+overlap population for \code{"ratio"} and \code{"OR"}. \code{"ATO"} keeps every patient
+where propensities come close to 0 or 1. A survival forest has the ATE
+only.}
+
 \item{conf_level}{Confidence level of the intervals, not printed on the
 plot. Default \code{0.95}, whatever level \code{x} was computed with.}
 
@@ -75,7 +83,7 @@ Unless \code{effect} names \code{"All patients"} as well, that row follows the
 rows given an estimate or an interval. See Replaced rows.}
 
 \item{overall}{Logical. \code{TRUE} (default) adds an "All patients" row with the
-overall ATE.}
+overall effect of \code{estimand}.}
 
 \item{show_n}{\code{TRUE} (default) shows the column of patients per arm,
 treated first, counting the cohort as \code{\link[=get_hte]{get_hte()}} received it -- the
@@ -259,7 +267,8 @@ a row.
 Without an entry of its own, the "All patients" row follows the rows given
 an estimate or an interval. The overall AIPW estimate is the mean of its
 subgroups' estimates weighted by their share of the patients (of the
-observation weights, where the forest has them), so a difference moves by
+observation weights, where the forest has them, and of the estimand
+weights of \code{\link[=get_hte]{get_hte()}} for the ATT, ATC and ATO), so a difference moves by
 each row's share of its change. A ratio or odds ratio keeps the row's
 control-arm mean from the forest and moves its treated-arm mean to give
 the new value. The standard error moves by each row's change in variance

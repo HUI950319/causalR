@@ -32,7 +32,7 @@ hte_surv_data <- function(n = 800L, seed = 20260923) {
 
 hte_bin <- function() {
   skip_if_not_installed("grf")
-  # ratio / OR for ATT, ATC and ATO are skipped with a message
+  # every estimand on every measure
   if (is.null(hte_cache$bin))
     hte_cache$bin <- suppressMessages(get_hte(keep_trees = TRUE, 
       hte_bin_data(), cat_var = "z", adj_var = c("age", "x2", "sex", "stage"),
@@ -579,15 +579,58 @@ test_that("continuous outcomes give a ratio of means but no OR", {
                "No requested")
 })
 
-test_that("relative measures outside the ATE are skipped with a message", {
+test_that("ratio and OR are given for every estimand without a skip", {
   skip_if_not_installed("grf")
-  expect_message(
+  expect_no_message(
     res <- get_hte(hte_bin_data(), cat_var = "z", adj_var = c("age", "x2"),
                    surv = "y", estimand = c("ATE", "ATT"),
-                   measure = c("diff", "ratio"), grf_args = hte_args),
-    "ATT")
+                   measure = c("diff", "ratio"), grf_args = hte_args))
   expect_identical(paste(res$stats$estimand, res$stats$measure),
-                   c("ATE diff", "ATT diff", "ATE ratio"))
+                   c("ATE diff", "ATT diff", "ATE ratio", "ATT ratio"))
+})
+
+test_that("ratio and OR for ATT, ATC and ATO average estimand-tilted arm scores", {
+  res <- hte_bin()
+  s   <- .hte_arm_scores(res$fit)
+  e   <- res$fit$W.hat
+  h   <- list(ATE = rep(1, length(e)), ATT = e, ATC = 1 - e, ATO = e * (1 - e))
+  for (est in names(h)) {
+    a  <- sum(h[[est]] * s$g1) / sum(h[[est]])
+    b  <- sum(h[[est]] * s$g0) / sum(h[[est]])
+    rr <- row_of(res$stats, est, "ratio")
+    or <- row_of(res$stats, est, "OR")
+    expect_equal(rr$estimate, a / b)
+    expect_equal(or$estimate, (a / (1 - a)) / (b / (1 - b)))
+    hn  <- h[[est]] / mean(h[[est]])
+    inf <- hn * (s$g1 - a) / a - hn * (s$g0 - b) / b
+    expect_equal(rr$std.error, stats::sd(inf) / sqrt(length(inf)))
+  }
+  # the ATE keeps its plain arm means
+  m <- arm_means(res$fit)
+  expect_equal(row_of(res$stats, "ATE", "ratio")$estimate, m[1] / m[2])
+
+  # subgroups: one row per level, p_inter the Wald test on the log scale
+  sg <- suppressMessages(get_hte(
+    hte_bin_data(), cat_var = "z", sub_var = "sex", adj_var = c("age", "x2"),
+    surv = "y", estimand = "ATO", measure = "OR", grf_args = hte_args))$subgroup
+  expect_identical(paste(sg$estimand, sg$measure), c("ATO OR", "ATO OR"))
+  expect_equal(sg$p_inter[1],
+               stats::pchisq(diff(log(sg$estimate))^2 / sum(sg$std.error^2), 1,
+                             lower.tail = FALSE))
+})
+
+test_that("the overlap-weighted risk ratio interval covers its true value", {
+  skip_if_not_installed("grf")
+  d   <- hte_bin_data(n = 3000L, seed = 1)
+  e   <- stats::plogis(0.02 * (d$age - 60) - 0.3 * d$x2)
+  h   <- e * (1 - e)
+  res <- get_hte(d, cat_var = "z", adj_var = c("age", "x2", "sex"), surv = "y",
+                 estimand = "ATO", measure = "ratio",
+                 grf_args = list(num.trees = 500, seed = 1))
+  truth <- sum(h * d$p1) / sum(h * d$p0)
+  row   <- row_of(res$stats, "ATO", "ratio")
+  expect_lt(row$conf.low, truth)
+  expect_gt(row$conf.high, truth)
 })
 
 test_that("invalid requests stop before any forest is grown", {

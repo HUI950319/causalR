@@ -95,8 +95,8 @@ Numeric covariates are unaffected. \verb{$subgroup}, \code{p_het} and
 \code{"control"} and \code{"overlap"}. Survival outcomes support \code{"ATE"} only.}
 
 \item{measure}{Character vector, any of \code{"diff"} (default), \code{"ratio"},
-\code{"OR"}; see the Effect measures section. \code{"ratio"} and \code{"OR"} are
-computed for the ATE only.}
+\code{"OR"}; see the Effect measures section. Every measure takes every
+\code{estimand} that the outcome allows.}
 
 \item{conf_level}{Confidence level of the Wald intervals. Default \code{0.95}.}
 
@@ -250,6 +250,20 @@ ratio would, while \code{"diff"} stays on the survival scale of
 \code{\link[RegR:get_eff]{RegR::get_eff()}}. A hazard ratio itself is not available: a causal forest
 estimates contrasts of mean outcomes, which a hazard ratio is not.
 
+For the ATT, ATC and ATO, \code{"ratio"} and \code{"OR"} weight each patient's arm
+scores by \eqn{h(x)} = \eqn{e(x)}, \eqn{1 - e(x)} or
+\eqn{e(x)(1 - e(x))}, the balancing weights of the PSweight package, so the
+arm means \eqn{\sum h g_w / \sum h} are those of the treated, the controls
+or the overlap population; the standard error takes \eqn{e(x)} as known,
+as grf does. \code{"diff"} stays grf's own estimate of each estimand, which for
+the ATO is a residual regression rather than a weighted mean of the
+scores, so the two can differ slightly. The ATO keeps every patient where
+propensities come close to 0 or 1, while the ATE leans on the few treated
+patients whose propensity is near 0: among 161,829 patients with
+propensities from 0.003 to 0.919, the ratio of two subgroup odds ratios
+was 0.79 (P = 0.14) for the ATE, 0.50 (P < 0.001) for the ATO and 0.45 in
+a logistic interaction model (PTC M1, paper 1, 2026-12-04).
+
 If a propensity (\code{W.hat}, estimated or supplied) is exactly 0 or 1, ordinary
 AIPW scores are undefined. A call requesting only \code{ATO} on the difference
 scale still returns grf's overlap estimate: boundary \code{.dr_score} values and
@@ -261,8 +275,8 @@ one warning with their range, which grf itself would repeat for every
 estimand and subgroup.
 
 Requested combinations that are not available -- \code{"OR"} for a continuous
-outcome or RMST, a relative measure for anything but the ATE, a survival
-estimand other than the ATE -- are skipped with a message; the call stops
+outcome or RMST, a survival estimand other than the ATE -- are skipped
+with a message; the call stops
 only when none remains.
 }
 
@@ -270,7 +284,8 @@ only when none remains.
 
 \code{estimate} is the doubly robust effect within the subgroup:
 \code{\link[grf:average_treatment_effect]{grf::average_treatment_effect()}} with \code{subset} for \code{"diff"}, and the arm
-scores averaged over the subgroup for \code{"ratio"} and \code{"OR"}. \code{cate_mean} is
+scores averaged over the subgroup, tilted to the estimand, for \code{"ratio"}
+and \code{"OR"}. \code{cate_mean} is
 mean of the out-of-bag CATE using both estimand weights and the forest's
 observation weights (including equal cluster weights). It is given
 for \code{"diff"} rows only and only as a description: forest estimates are

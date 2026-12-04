@@ -1,5 +1,18 @@
 # causalR (development version)
 
+* `get_hte()` gives `measure = "ratio"` and `"OR"` for the ATT, ATC and ATO
+  as well as the ATE, and `plt_hte_sub()` draws them through its new
+  `estimand` argument, after `measure` (`save_hte()` passes it in
+  `sub_args`). Before averaging, each patient's arm scores are weighted by
+  e, 1 - e or e(1 - e), the balancing weights of PSweight; the ATE keeps its
+  plain means, so every earlier result is unchanged, and the combinations
+  once skipped with a message are now estimated. The ATO keeps every patient
+  where propensities near 0 or 1 make a ratio of the ATE unstable: in PTC M1
+  paper 1 (161,829 patients, propensities 0.003 to 0.919) the ratio of the
+  two age groups' odds ratios was 0.79 (P = 0.14) for the ATE, 0.50 for the
+  ATO, 0.45 in the logistic interaction model and 0.45 with PSweight's
+  augmented overlap weights (2026-12-04).
+
 * `plt_hte_sub()`, and so `save_hte()`, keeps the automatic ticks at both
   ends of a given `axis_args$xlim`. `pretty()` builds ticks by
   multiplication, so 3 * 0.1 = 0.30000000000000004 lay past a limit of 0.3

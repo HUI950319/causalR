@@ -652,6 +652,12 @@ plt_hte_dep <- function(x,
 #'   [get_hte()]. `"ratio"` and `"OR"` are drawn on a log axis; `"OR"` needs
 #'   an outcome probability, a binary outcome or \eqn{S(t)}.
 #'   Relative effects do not support forests with sample weights or clusters.
+#' @param estimand One of `"ATE"` (default), `"ATT"`, `"ATC"` or `"ATO"`, the
+#'   estimand of every row, as in [get_hte()]: grf's own estimate for
+#'   `"diff"`, and the arm scores tilted to the treated, the controls or the
+#'   overlap population for `"ratio"` and `"OR"`. `"ATO"` keeps every patient
+#'   where propensities come close to 0 or 1. A survival forest has the ATE
+#'   only.
 #' @param conf_level Confidence level of the intervals, not printed on the
 #'   plot. Default `0.95`, whatever level `x` was computed with.
 #' @param effect `NULL` (default) or rows to replace, e.g. with an estimate
@@ -672,7 +678,7 @@ plt_hte_dep <- function(x,
 #'   Unless `effect` names `"All patients"` as well, that row follows the
 #'   rows given an estimate or an interval. See Replaced rows.
 #' @param overall Logical. `TRUE` (default) adds an "All patients" row with the
-#'   overall ATE.
+#'   overall effect of `estimand`.
 #' @param show_n `TRUE` (default) shows the column of patients per arm,
 #'   treated first, counting the cohort as [get_hte()] received it -- the
 #'   numbers the baseline table and the flow diagram of the same paper report.
@@ -820,7 +826,8 @@ plt_hte_dep <- function(x,
 #' Without an entry of its own, the "All patients" row follows the rows given
 #' an estimate or an interval. The overall AIPW estimate is the mean of its
 #' subgroups' estimates weighted by their share of the patients (of the
-#' observation weights, where the forest has them), so a difference moves by
+#' observation weights, where the forest has them, and of the estimand
+#' weights of [get_hte()] for the ATT, ATC and ATO), so a difference moves by
 #' each row's share of its change. A ratio or odds ratio keeps the row's
 #' control-arm mean from the forest and moves its treated-arm mean to give
 #' the new value. The standard error moves by each row's change in variance
@@ -895,6 +902,7 @@ plt_hte_dep <- function(x,
 plt_hte_sub <- function(x,
                         sub_var     = NULL,
                         measure     = c("diff", "ratio", "OR"),
+                        estimand    = c("ATE", "ATT", "ATC", "ATO"),
                         conf_level  = 0.95,
                         effect      = NULL,
                         overall     = TRUE,
@@ -942,6 +950,7 @@ plt_hte_sub <- function(x,
   }
   name_map <- .causal_name_map(name_map, name_map_given)
   measure <- match.arg(measure)
+  estimand <- match.arg(estimand)
   if (!is.numeric(conf_level) || length(conf_level) != 1L ||
       is.na(conf_level) || conf_level <= 0 || conf_level >= 1)
     stop("`conf_level` must be a single number strictly between 0 and 1.",
@@ -1049,6 +1058,9 @@ plt_hte_sub <- function(x,
   if (measure == "OR" && scale %in% c("RMST", "continuous"))
     stop("`measure = \"OR\"` needs an outcome probability: a binary outcome or S(t).",
          call. = FALSE)
+  if (estimand != "ATE" && scale %in% c("S", "RMST"))
+    stop("A causal survival forest estimates the ATE only; use estimand = \"ATE\".",
+         call. = FALSE)
 
   # ---- Subgroup variables ---------------------------------------------------
   sub_var <- if (is.null(sub_var)) {
@@ -1064,7 +1076,7 @@ plt_hte_sub <- function(x,
   fit  <- x$fit
   s    <- .hte_arm_scores(fit)
   z    <- stats::qnorm(1 - (1 - conf_level) / 2)
-  grid <- data.frame(estimand = "ATE", measure = measure,
+  grid <- data.frame(estimand = estimand, measure = measure,
                      stringsAsFactors = FALSE)
   event_risk <- identical(a$target, "survival.probability")
   beyond     <- .hte_beyond(x)
@@ -1202,7 +1214,8 @@ plt_hte_sub <- function(x,
                      paste(mv, collapse = " and "), format(conf_level)),
              call. = FALSE)
       k  <- which(move)
-      wt <- .hte_weights(fit)
+      # shares of the estimand's population: tilted as .hte_estimate() does
+      wt <- .hte_weights(fit) * .hte_tilt(fit, estimand)
       g1 <- arm$g1
       g0 <- arm$g0
       if (log_x && event_risk) {
@@ -1219,10 +1232,12 @@ plt_hte_sub <- function(x,
           return(sqrt(.hte_score_summary(
             g1 - g0, list(which(i)), wt,
             if (length(fit$clusters)) fit$clusters else seq_along(wt))$vcov[1L]))
-        a <- mean(g1[i])
-        b <- mean(g0[i])
-        stats::sd(if (measure == "ratio") (g1[i] - a) / a - (g0[i] - b) / b
-                  else (g1[i] - a) / (a * (1 - a)) - (g0[i] - b) / (b * (1 - b))) /
+        a  <- stats::weighted.mean(g1[i], wt[i])
+        b  <- stats::weighted.mean(g0[i], wt[i])
+        hn <- wt[i] / mean(wt[i])
+        stats::sd(if (measure == "ratio") hn * (g1[i] - a) / a - hn * (g0[i] - b) / b
+                  else hn * (g1[i] - a) / (a * (1 - a)) -
+                    hn * (g0[i] - b) / (b * (1 - b))) /
           sqrt(sum(i))
       }, numeric(1L))
       if (!log_x) {
@@ -1232,14 +1247,15 @@ plt_hte_sub <- function(x,
         th  <- ov$estimate + sum(p * (th1 - th0))
         dk  <- p
       } else {
-        Ak  <- vapply(idx, function(i) mean(g1[i]), numeric(1L))
-        Bk  <- vapply(idx, function(i) mean(g0[i]), numeric(1L))
+        Ak  <- vapply(idx, function(i) stats::weighted.mean(g1[i], wt[i]), numeric(1L))
+        Bk  <- vapply(idx, function(i) stats::weighted.mean(g0[i], wt[i]), numeric(1L))
         # NaN where an arm mean leaves the range of the measure, caught below
         Ak1 <- suppressWarnings(if (measure == "ratio") Bk * exp(th1)
                                 else stats::plogis(stats::qlogis(Bk) + th1))
-        A1  <- mean(g1) + sum(p * (Ak1 - Ak))
-        th  <- suppressWarnings(if (measure == "ratio") log(A1 / mean(g0))
-                                else stats::qlogis(A1) - stats::qlogis(mean(g0)))
+        A1  <- stats::weighted.mean(g1, wt) + sum(p * (Ak1 - Ak))
+        B   <- stats::weighted.mean(g0, wt)
+        th  <- suppressWarnings(if (measure == "ratio") log(A1 / B)
+                                else stats::qlogis(A1) - stats::qlogis(B))
         dk  <- if (measure == "ratio") p * Ak1 / A1
                else p * Ak1 * (1 - Ak1) / (A1 * (1 - A1))
       }

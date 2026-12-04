@@ -8,6 +8,7 @@
 #   L2  .hte_surv_yd()     survival times and events as grf gets them
 #                          (shared with plt_hte_rate())
 #   L2  .hte_arm_scores()  arm-specific AIPW scores backed out of the forest
+#   L2  .hte_tilt()        estimand weights of the arm scores for ratio / OR
 #   L2  .hte_vcov_hc3()    HC3 covariance or a diagnostic for unavailable inference
 #   L2  .test_calibration()
 #                          grf's calibration test, for either forest
@@ -221,6 +222,20 @@
        g0  = fit$Y.hat - e * tau + (1 - fit$W.orig) / (1 - e) * r)
 }
 
+# The estimand of a ratio or OR is set by tilting the arm scores, as the
+# balancing weights of PSweight do: h(x) = 1 (ATE), e (ATT), 1 - e (ATC) or
+# e (1 - e) (ATO), and sum(h g_w) / sum(h) estimates E[Y(w)] in that
+# population. For the ATO the propensities in the score denominators cancel,
+# so patients near 0 or 1 weigh little instead of a lot. The propensity is
+# taken as known in the standard error, as grf takes it.
+#' @keywords internal
+#' @noRd
+.hte_tilt <- function(fit, estimand) {
+  e <- fit$W.hat
+  switch(estimand, ATE = rep(1, length(e)), ATT = e, ATC = 1 - e,
+         ATO = e * (1 - e))
+}
+
 # grf::test_calibration() regresses the outcome residual Y - m(x) on
 # (W - e(x)) times the mean out-of-bag CATE and times each CATE's deviation
 # from it, but accepts a causal_forest only. A causal_survival_forest keeps
@@ -294,10 +309,11 @@
 
 # `diff` is grf's own average_treatment_effect(), which also honours clusters
 # and sample weights; `estimator = "tmle"` (get_hte_tree() only) asks it for
-# TMLE instead of AIPW. `ratio` and `OR` average the arm scores and take a Wald
-# interval on the log scale, the standard error coming from the influence
-# function (delta method). `event_risk` turns S(t) into the event risk
-# 1 - S(t) first, so a ratio below 1 favours treatment as a hazard ratio does.
+# TMLE instead of AIPW. `ratio` and `OR` average the arm scores, tilted to
+# the estimand by .hte_tilt(), and take a Wald interval on the log scale, the
+# standard error coming from the influence function (delta method).
+# `event_risk` turns S(t) into the event risk 1 - S(t) first, so a ratio
+# below 1 favours treatment as a hazard ratio does.
 # `beyond` flags the survival patients still followed at `time`; where an arm
 # has none, grf extrapolates to a near-null effect, so the rows are NA.
 #' @keywords internal
@@ -307,7 +323,8 @@
   active <- idx & .hte_weights(fit) > 0
   w <- fit$W.orig[active]
   one <- function(estimand, measure) {
-    if (estimand != "ATO" && any(!is.finite(s$g1[active] - s$g0[active]))) {
+    if ((estimand != "ATO" || measure != "diff") &&
+        any(!is.finite(s$g1[active] - s$g0[active]))) {
       warning(sprintf("%s: AIPW scores are unavailable; `%s` set to NA.",
                       label, estimand), call. = FALSE)
       return(rep(NA_real_, 5L))
@@ -327,8 +344,11 @@
       g1 <- 1 - g1
       g0 <- 1 - g0
     }
-    a <- mean(g1)
-    b <- mean(g0)
+    # every patient counts alike for the ATE; ATT, ATC and ATO tilt them
+    hn <- .hte_tilt(fit, estimand)[idx]
+    hn <- hn / mean(hn)
+    a <- mean(hn * g1)
+    b <- mean(hn * g0)
     if (!(a > 0 && b > 0 && (measure == "ratio" || (a < 1 && b < 1)))) {
       warning(sprintf("%s: `%s` is undefined because an arm mean is out of range; set to NA.",
                       label, measure), call. = FALSE)
@@ -336,10 +356,10 @@
     }
     if (measure == "ratio") {
       th  <- log(a / b)
-      inf <- (g1 - a) / a - (g0 - b) / b
+      inf <- hn * (g1 - a) / a - hn * (g0 - b) / b
     } else {
       th  <- stats::qlogis(a) - stats::qlogis(b)
-      inf <- (g1 - a) / (a * (1 - a)) - (g0 - b) / (b * (1 - b))
+      inf <- hn * (g1 - a) / (a * (1 - a)) - hn * (g0 - b) / (b * (1 - b))
     }
     se <- stats::sd(inf) / sqrt(length(inf))
     c(exp(th), se, exp(th - z * se), exp(th + z * se),
@@ -669,8 +689,8 @@
 #'   `"ATC"`, `"ATO"`, passed to grf as `target.sample` `"all"`, `"treated"`,
 #'   `"control"` and `"overlap"`. Survival outcomes support `"ATE"` only.
 #' @param measure Character vector, any of `"diff"` (default), `"ratio"`,
-#'   `"OR"`; see the Effect measures section. `"ratio"` and `"OR"` are
-#'   computed for the ATE only.
+#'   `"OR"`; see the Effect measures section. Every measure takes every
+#'   `estimand` that the outcome allows.
 #' @param conf_level Confidence level of the Wald intervals. Default `0.95`.
 #' @param time Single positive number: the time point \eqn{t} of a survival
 #'   outcome, passed to grf as `horizon`. It defines the estimand and is fixed
@@ -762,6 +782,20 @@
 #' [RegR::get_eff()]. A hazard ratio itself is not available: a causal forest
 #' estimates contrasts of mean outcomes, which a hazard ratio is not.
 #'
+#' For the ATT, ATC and ATO, `"ratio"` and `"OR"` weight each patient's arm
+#' scores by \eqn{h(x)} = \eqn{e(x)}, \eqn{1 - e(x)} or
+#' \eqn{e(x)(1 - e(x))}, the balancing weights of the PSweight package, so the
+#' arm means \eqn{\sum h g_w / \sum h} are those of the treated, the controls
+#' or the overlap population; the standard error takes \eqn{e(x)} as known,
+#' as grf does. `"diff"` stays grf's own estimate of each estimand, which for
+#' the ATO is a residual regression rather than a weighted mean of the
+#' scores, so the two can differ slightly. The ATO keeps every patient where
+#' propensities come close to 0 or 1, while the ATE leans on the few treated
+#' patients whose propensity is near 0: among 161,829 patients with
+#' propensities from 0.003 to 0.919, the ratio of two subgroup odds ratios
+#' was 0.79 (P = 0.14) for the ATE, 0.50 (P < 0.001) for the ATO and 0.45 in
+#' a logistic interaction model (PTC M1, paper 1, 2026-12-04).
+#'
 #' If a propensity (`W.hat`, estimated or supplied) is exactly 0 or 1, ordinary
 #' AIPW scores are undefined. A call requesting only `ATO` on the difference
 #' scale still returns grf's overlap estimate: boundary `.dr_score` values and
@@ -773,14 +807,15 @@
 #' estimand and subgroup.
 #'
 #' Requested combinations that are not available -- `"OR"` for a continuous
-#' outcome or RMST, a relative measure for anything but the ATE, a survival
-#' estimand other than the ATE -- are skipped with a message; the call stops
+#' outcome or RMST, a survival estimand other than the ATE -- are skipped
+#' with a message; the call stops
 #' only when none remains.
 #'
 #' @section Subgroups:
 #' `estimate` is the doubly robust effect within the subgroup:
 #' [grf::average_treatment_effect()] with `subset` for `"diff"`, and the arm
-#' scores averaged over the subgroup for `"ratio"` and `"OR"`. `cate_mean` is
+#' scores averaged over the subgroup, tilted to the estimand, for `"ratio"`
+#' and `"OR"`. `cate_mean` is
 #' mean of the out-of-bag CATE using both estimand weights and the forest's
 #' observation weights (including equal cluster weights). It is given
 #' for `"diff"` rows only and only as a description: forest estimates are
@@ -1304,7 +1339,6 @@ get_hte <- function(data,
     e <- grid$estimand[i]
     m <- grid$measure[i]
     if (is_surv && e != "ATE") "grf's survival forest estimates the ATE only"
-    else if (m != "diff" && e != "ATE") "ratio and OR are available for the ATE only"
     else if (m == "OR" && (type == "continuous" || identical(target, "RMST")))
       "OR needs an outcome probability"
     else NA_character_

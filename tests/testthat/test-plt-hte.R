@@ -536,8 +536,8 @@ test_that("overall, show_n, show_pvalue and show_pinter set the rows and columns
   no_all <- plt_hte_sub(res, sub_var = "stage", overall = FALSE)
   expect_false("All patients" %in% trimws(fp_col(no_all, 1)))
 
-  expect_identical(names(formals(plt_hte_sub))[1:9],
-                   c("x", "sub_var", "measure", "conf_level", "effect",
+  expect_identical(names(formals(plt_hte_sub))[1:10],
+                   c("x", "sub_var", "measure", "estimand", "conf_level", "effect",
                      "overall", "show_n", "show_pvalue", "show_pinter"))
   no_n <- plt_hte_sub(res, sub_var = "stage", show_n = FALSE)
   expect_identical(fp_headers(no_n), c("Subgroup", "Risk difference, %"))
@@ -713,6 +713,47 @@ test_that("effect moves the All patients row with the subgroup rows it replaces"
     fmt(e1, e1 - z * ov$std.error, e1 + z * ov$std.error))
 })
 
+test_that("estimand draws the subgroup and overall rows of that estimand", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- dep_res()
+  N   <- nrow(res$data)
+  z   <- stats::qnorm(0.975)
+  s   <- .hte_arm_scores(res$fit)
+  e   <- res$fit$W.hat
+  h   <- e * (1 - e)
+  iM  <- res$data$sex == "M"
+  one <- function(...) plt_hte_sub(res, sub_var = "sex", measure = "OR",
+                                   estimand = "ATO", ...)
+
+  # each level averages the overlap-tilted arm scores
+  sg <- attr(one(), "subgroup")
+  aM <- sum(h[iM] * s$g1[iM]) / sum(h[iM])
+  bM <- sum(h[iM] * s$g0[iM]) / sum(h[iM])
+  expect_identical(unique(sg$estimand), "ATO")
+  expect_equal(sg$estimate[sg$level == "M"], (aM / (1 - aM)) / (bM / (1 - bM)))
+
+  # "All patients" follows a replaced row by its overlap-weighted share
+  grid <- data.frame(estimand = "ATO", measure = "OR")
+  ov   <- .hte_estimate(res$fit, s, rep(TRUE, N), grid, FALSE, z, "Overall")
+  A  <- sum(h * s$g1) / sum(h)
+  B  <- sum(h * s$g0) / sum(h)
+  pM <- sum(h[iM]) / sum(h)
+  A1 <- A + pM * (stats::plogis(stats::qlogis(bM) + log(2)) - aM)
+  th <- stats::qlogis(A1) - stats::qlogis(B)
+  p  <- one(effect = list(M = "2.00"))
+  expect_identical(fp_col(p, 3)[trimws(fp_col(p, 1)) == "All patients"],
+                   sprintf("%.2f (%.2f, %.2f)", exp(th),
+                           exp(th - z * ov$std.error), exp(th + z * ov$std.error)))
+
+  # a difference stays grf's own estimate of that estimand
+  d   <- attr(plt_hte_sub(res, sub_var = "sex", estimand = "ATT"), "subgroup")
+  ref <- grf::average_treatment_effect(res$fit, target.sample = "treated",
+                                       subset = iM)
+  expect_equal(d$estimate[d$level == "M"], unname(ref[["estimate"]]))
+  expect_error(plt_hte_sub(res, sub_var = "sex", estimand = "ATX"), "ATE.*ATO")
+})
+
 test_that("name_map renames rows; the SEER dictionary names variables only", {
   skip_if_not_installed("forestplot")
   skip_if_not_installed("ggplotify")
@@ -737,7 +778,7 @@ test_that("name_map renames rows; the SEER dictionary names variables only", {
                                                               age_55 = "Age group")))
   expect_identical(trimws(fp_col(q2, 1))[2], "Age")
 
-  expect_identical(names(formals(plt_hte_sub))[9:11],
+  expect_identical(names(formals(plt_hte_sub))[10:12],
                    c("show_pinter", "name_map", "header_list"))
   expect_error(plt_hte_sub(res, name_map = "Sex"), "name_map")
   expect_error(plt_hte_sub(res, name_map = list(sex = 1)), "name_map")
@@ -1172,7 +1213,7 @@ test_that("ci_shape and box_col draw a meta-analysis style", {
                "`ci_shape`")
   expect_error(plt_hte_sub(res, box_col = c("red", "blue", "green")), "`box_col`")
   expect_error(plt_hte_sub(res, box_col = "notacolour"), "`box_col`")
-  expect_identical(names(formals(plt_hte_sub))[10:14],
+  expect_identical(names(formals(plt_hte_sub))[11:15],
                    c("name_map", "header_list", "xlab", "axis_args",
                      "title"))
 })
