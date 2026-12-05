@@ -15,6 +15,7 @@
 #   L2  .hte_beyond()     survival patients followed past `time`
 #   L2  .hte_cate_label() axis label of the CATE
 #   L2  .hte_arm_names()  display names of the two arms, treated first
+#   L2  .hte_minus()      minus sign for the negative numbers drawn
 #   L2  .hte_sub_data()   normalises labelled subgroup columns for both plots
 #   L2  .hte_sub_var()    `sub_var` checks of plt_hte_sub() and plt_hte_cate()
 #   L2  .hte_muffle_ps()  silences grf's overlap warning in recomputed estimates
@@ -107,6 +108,23 @@
   } else {
     c(treated, ref)
   }
+}
+
+# Numbers drawn on the plots take the minus sign (U+2212) instead of the
+# hyphen R prints, as the manuscripts' tables write them (author,
+# 2026-12-05, paper-pac HTC distant metastasis papers 4, 7 and 8). Only a
+# hyphen that starts a number changes, so "A - B" in a title stays.
+#' @keywords internal
+#' @noRd
+.hte_minus <- function(s) gsub("(^|[ (,])-(?=[0-9.])", "\\1\u2212", s, perl = TRUE)
+
+# The default tick labels of a continuous ggplot2 scale, with the minus sign.
+#' @keywords internal
+#' @noRd
+.hte_minus_lab <- function(b) {
+  out <- .hte_minus(format(b, trim = TRUE, justify = "left"))
+  out[is.na(b)] <- NA
+  out
 }
 
 # Labelled columns use their storage values and SPSS missing values become
@@ -722,10 +740,12 @@ plt_hte_dep <- function(x,
 #'     \item{`count`}{The patients per arm. Default `"N (<treated> /
 #'       <reference>)"`, e.g. `"N (1 / 0)"`, broken after the slash when the
 #'       two arm names run over 24 characters together.}
-#'     \item{`effect`}{The estimate column. The default names the measure, and
-#'       `%` when `axis_args$percent` applies, e.g. `"3-year DSS difference,
-#'       %"` for a survival probability at `time = 36` or `"Risk ratio"`; the
-#'       interval level is not named.}
+#'     \item{`effect`}{The estimate column. The default names the measure,
+#'       `%` when `axis_args$percent` applies, and the interval at
+#'       `conf_level`, e.g. `"3-year DSS difference, % (95% CI)"` for a
+#'       survival probability at `time = 36`, `"Risk ratio (95% CI)"`, or
+#'       `"OR (95% CI)"` for the odds ratio of a binary outcome, as
+#'       `RegR::plt_eff2()` writes it.}
 #'     \item{`p.value`}{The `P` column. Default `"P"`.}
 #'     \item{`p.interaction`}{The "P for interaction" column. Default
 #'       `"P for interaction"`.}
@@ -870,7 +890,8 @@ plt_hte_dep <- function(x,
 #'   `attr(p, "plot_size")` the `c(width, height)`
 #'   in inches the plot is pinned to, or a suggested size with
 #'   `fixed_size = FALSE`. If `save` is non-empty, the plot is also written to
-#'   PDF through `RegR::save_plt()`.
+#'   PDF through `RegR::save_plt()`. Negative numbers in the table and on the
+#'   axis take the minus sign (U+2212) rather than a hyphen.
 #'
 #' @seealso [get_hte()]; [plt_hte_dep()] for how the CATE varies with a
 #'   covariate.
@@ -1326,8 +1347,8 @@ plt_hte_sub <- function(x,
   num_f   <- paste0("%.", if (pct) 1 else if (!log_x && scale %in% c("S", "binary")) 3 else 2, "f")
   fmt_est <- function(e, l, h)
     ifelse(is.na(e), "\u2014",
-           sprintf(paste0(num_f, " (", num_f, ", ", num_f, ")"),
-                   k_x * e, k_x * l, k_x * h))
+           .hte_minus(sprintf(paste0(num_f, " (", num_f, ", ", num_f, ")"),
+                              k_x * e, k_x * l, k_x * h)))
   fmt_p <- function(p)
     ifelse(is.na(p), "", ifelse(p < 0.001, "<0.001", sprintf("%.3f", p)))
   fmt_n <- function(n, nt) sprintf("%d / %d", nt, n - nt)
@@ -1392,13 +1413,18 @@ plt_hte_sub <- function(x,
   # `row_height` is, in the last of the table rows it takes: as few as leave
   # it the room a one-line header has in a row of 0.3 in. set_head() below
   # centres the block in those rows, shorter headers on its last baseline.
-  # The interval is left out of the effect header, which keeps it narrow.
+  # The effect header names the interval on its one line, "Risk difference,
+  # % (95% CI)", and the odds ratio of a binary outcome is "OR (95% CI)", as
+  # the manuscripts' other forest plots write them (author, 2026-12-05,
+  # paper-pac HTC distant metastasis papers 1-8).
   hd <- function(key, auto) if (is.null(heads[[key]])) auto else heads[[key]]
   head <- strsplit(c(hd("label", "Subgroup"),
                      if (!isFALSE(show_n))
                        hd("count", sprintf(if (wrap) "N (%s /\n%s)" else "N (%s / %s)",
                                            a$treated, ref)),
-                     hd("effect", paste0(lab, if (pct) ", %")),
+                     hd("effect", paste0(if (measure == "OR" && scale == "binary") "OR" else lab,
+                                         if (pct) ", %",
+                                         sprintf(" (%s%% CI)", format(100 * conf_level)))),
                      if (show_pvalue) hd("p.value", "P"),
                      if (show_pinter) hd("p.interaction", "P for interaction")),
                    "\n", fixed = TRUE)
@@ -1600,7 +1626,7 @@ plt_hte_sub <- function(x,
     c(-Inf, Inf)
   }
   # 1, not 1.00; percentage points when `percent` applies
-  attr(ticks_at, "labels") <- as.character(round(k_x * ticks_at, 8))
+  attr(ticks_at, "labels") <- .hte_minus(as.character(round(k_x * ticks_at, 8)))
   # Blank range ends go last, labelled " ": grid drops a tick label that
   # overlaps one drawn before it, and an empty "" hides every label (RegR
   # plt_eff2()).
@@ -1826,7 +1852,7 @@ plt_hte_sub <- function(x,
   term <- ifelse(cal$term %in% names(nm), nm[cal$term], cal$term)
   p <- ifelse(cal$p.value < 0.001, "P < 0.001", sprintf("P = %.3f", cal$p.value))
   data.frame(label = paste0(term[keep], ":"),
-             value = sprintf("%.2f, %s", cal$estimate[keep], p[keep]),
+             value = .hte_minus(sprintf("%.2f, %s", cal$estimate[keep], p[keep])),
              stringsAsFactors = FALSE)
 }
 
@@ -1967,7 +1993,8 @@ plt_hte_sub <- function(x,
 #'   the S(t) or RMST difference for a survival outcome, the risk difference
 #'   for a binary one and the mean difference otherwise; its title names the
 #'   arms as the `xlab` of [plt_hte_sub()] does, e.g.
-#'   `"CATE: S(60) PORT - no PORT"`.
+#'   `"CATE: S(60) PORT - no PORT"`, and its negative ticks take the minus
+#'   sign (U+2212).
 #'   `attr(p, "subgroup")` holds the subgroup ATEs drawn, laid out as
 #'   `get_hte()$subgroup` (`NULL` without `sub_var`),
 #'   `attr(p, "cate_range")` the axis range of `range_q` for the figure
@@ -2245,11 +2272,12 @@ plt_hte_cate <- function(x,
     # 1% of the axis beside the bars or curves instead of ggplot2's 5%. With
     # `range_q` only the axis is zoomed: the bars run off its edge, and the
     # density of every patient is evaluated over the zoomed range.
+    # The CATE axis writes its negative ticks with the minus sign
+    cs <- list(labels = minus_lab)
+    if (!is.null(rng)) cs <- c(cs, list(limits = rng$limits, oob = oob_keep))
     xs <- list(expand = ggplot2::expansion(mult = 0.01))
-    if (!is.null(rng)) {
-      if (type == "density") xs <- c(xs, list(limits = rng$limits, oob = oob_keep))
-      else q <- q + ggplot2::scale_y_continuous(limits = rng$limits, oob = oob_keep)
-    }
+    if (type == "density") xs <- c(xs, cs)
+    else q <- q + do.call(ggplot2::scale_y_continuous, cs)
     q <- q + do.call(ggplot2::scale_x_continuous, xs)
     if (!is.null(g)) {
       cols <- level_cols[[v]]
@@ -2273,7 +2301,7 @@ plt_hte_cate <- function(x,
          type = type, show_ci = show_ci, overall = overall, lab = lab,
          level_cols = level_cols, grad = grad, dens = dens, rng = rng,
          oob_keep = oob_keep, oob_squish = oob_squish, binned = binned,
-         max_bars = max_bars),
+         max_bars = max_bars, minus_lab = .hte_minus_lab),
     parent = baseenv())
   plots <- lapply(if (length(sub_var)) sub_var else list(NULL), panel)
   cal_lab <- if (show_calibration) .hte_calib_label(x$calibration)

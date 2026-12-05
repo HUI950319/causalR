@@ -126,9 +126,12 @@ the direction labels stand on its last line.
 \item{\code{label}}{The label column. Default \code{"Subgroup"}.}
 \item{\code{count}}{The patients per arm. Default \code{"N (<treated> / <reference>)"}, e.g. \code{"N (1 / 0)"}, broken after the slash when the
 two arm names run over 24 characters together.}
-\item{\code{effect}}{The estimate column. The default names the measure, and
-\verb{\%} when \code{axis_args$percent} applies, e.g. \code{"3-year DSS difference, \%"} for a survival probability at \code{time = 36} or \code{"Risk ratio"}; the
-interval level is not named.}
+\item{\code{effect}}{The estimate column. The default names the measure,
+\verb{\%} when \code{axis_args$percent} applies, and the interval at
+\code{conf_level}, e.g. \code{"3-year DSS difference, \% (95\% CI)"} for a
+survival probability at \code{time = 36}, \code{"Risk ratio (95\% CI)"}, or
+\code{"OR (95\% CI)"} for the odds ratio of a binary outcome, as
+\code{RegR::plt_eff2()} writes it.}
 \item{\code{p.value}}{The \code{P} column. Default \code{"P"}.}
 \item{\code{p.interaction}}{The "P for interaction" column. Default
 \code{"P for interaction"}.}
@@ -237,7 +240,8 @@ picture of the table: themes and scales added to it do not restyle it.
 \code{attr(p, "plot_size")} the \code{c(width, height)}
 in inches the plot is pinned to, or a suggested size with
 \code{fixed_size = FALSE}. If \code{save} is non-empty, the plot is also written to
-PDF through \code{RegR::save_plt()}.
+PDF through \code{RegR::save_plt()}. Negative numbers in the table and on the
+axis take the minus sign (U+2212) rather than a hyphen.
 }
 \description{
 Recomputes the doubly robust average treatment effect (ATE) within each

@@ -47,7 +47,7 @@
 #'       probabilities (the default `measure = "diff"` of a survival forest
 #'       of `S(time)`), the count and effect headers and the axis title of
 #'       [plt_hte_sub()] break onto two lines, e.g. `"N\n(PORT / no PORT)"`,
-#'       `"5-year DSS\ndifference, %"` and `"Difference in 5-year DSS
+#'       `"5-year DSS\ndifference, % (95% CI)"` and `"Difference in 5-year DSS
 #'       (%),\nPORT - no PORT"`, so the table is narrower. A `header_list`
 #'       given here is merged over these headers; `xlab = NULL` restores the
 #'       one-line title. Other measures and outcomes keep the one-line
@@ -65,6 +65,12 @@
 #'     \item{`per_position`}{Default `c(0.26, 0.08, 0.93, 0.93)`: left,
 #'       bottom, width and height of the rings, as fractions of the panel.}
 #'     \item{`labs_args`}{Default `list(x = "Variable importance", y = NULL)`.}
+#'     \item{`label_args`}{Default `list(min_per = 0.04)`: a sector of the
+#'       rings under 4 percent of the importance gets neither its name nor its
+#'       percentage, which in the inset ran into those of the next sectors
+#'       (paper-pac HTC distant metastasis papers 4 and 7). `min_per = 0`
+#'       labels every sector; other fields style the labels as in
+#'       `MLR::plt_bar_per()`, merged with this one.}
 #'     \item{others}{Any other argument of `MLR::plt_bar_per()`, e.g.
 #'       `bar_per_palette` or `fmt_args`.}
 #'   }
@@ -160,7 +166,8 @@ save_hte <- function(x,
                      imp_args   = list(mode = "bar_per2",
                                        per_position = c(0.26, 0.08, 0.93, 0.93),
                                        labs_args = list(x = "Variable importance",
-                                                        y = NULL)),
+                                                        y = NULL),
+                                       label_args = list(min_per = 0.04)),
                      cate_args  = list(),
                      top_height = NULL,
                      color      = NULL,
@@ -234,10 +241,13 @@ save_hte <- function(x,
     ref  <- setdiff(levels(factor(x$data[[a$cat_var]])), a$treated)[1L]
     arms <- .hte_arm_names(a$cat_var, a$treated, ref)
     t_y  <- format(a$time / 12)
+    cl   <- sub_args[["conf_level"]]
+    if (!is.numeric(cl) || length(cl) != 1L) cl <- formals(plt_hte_sub)$conf_level
     two  <- list(
       header_list = list(count  = sprintf("N\n(%s / %s)", arms[1L], arms[2L]),
-                         effect = sprintf("%s-year DSS\ndifference%s", t_y,
-                                          if (pct) ", %" else "")),
+                         effect = sprintf("%s-year DSS\ndifference%s (%s%% CI)", t_y,
+                                          if (pct) ", %" else "",
+                                          format(100 * cl))),
       xlab = sprintf("Difference in %s-year DSS%s,\n%s - %s", t_y,
                      if (pct) " (%)" else "", arms[1L], arms[2L]))
     sub_args <- utils::modifyList(two, sub_args, keep.null = TRUE)

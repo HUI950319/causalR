@@ -53,7 +53,8 @@ test_that("a given xlim keeps the automatic ticks at its ends", {
     kids <- p$layers[[2]]$geom_params$grob$children
     Filter(function(k) inherits(k, "xaxis"), kids)[[1L]]$label
   }
-  expect_identical(ticks(c(-0.1, 0.3)), c("-10", "0", "10", "20", "30"))
-  expect_identical(ticks(c(-0.3, 0.1)), c("-30", "-20", "-10", "0", "10"))
-  expect_identical(ticks(c(-1, 1)), c("-100", "-50", "0", "50", "100"))
+  m <- "\u2212"
+  expect_identical(ticks(c(-0.1, 0.3)), c(paste0(m, "10"), "0", "10", "20", "30"))
+  expect_identical(ticks(c(-0.3, 0.1)), c(paste0(m, c("30", "20", "10")), "0", "10"))
+  expect_identical(ticks(c(-1, 1)), c(paste0(m, c("100", "50")), "0", "50", "100"))
 })

@@ -96,12 +96,26 @@ test_that("color colours the three plots from one palette, and a colour in *_arg
                            imp_args = list(bar_per_palette = own))$bar_per_palette, own)
 })
 
+test_that("the rings leave sectors under 4% of the importance unlabelled", {
+  skip_if_not_installed("MLR")
+  res <- save_res()
+  expect_identical(eval(formals(save_hte)$imp_args)$label_args, list(min_per = 0.04))
+  ring <- function(...) suppressWarnings(capture_call(
+    "plt_bar_per", "MLR", res, sub_var = "sex", panel = "importance", ...))$args$label_args
+  expect_identical(ring(), list(min_per = 0.04))
+  # a partial label_args keeps the threshold; 0 labels every sector
+  expect_identical(ring(imp_args = list(label_args = list(size = 4))),
+                   list(min_per = 0.04, size = 4))
+  expect_identical(ring(imp_args = list(label_args = list(min_per = 0))),
+                   list(min_per = 0))
+})
+
 test_that("the forest plot gets two-line headers named after the arms", {
   res <- save_res()
   out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "cate"))
   a   <- out$args
   expect_identical(a$header_list$count, "N\n(PORT / no PORT)")
-  expect_identical(a$header_list$effect, "5-year DSS\ndifference, %")
+  expect_identical(a$header_list$effect, "5-year DSS\ndifference, % (95% CI)")
   expect_identical(a$xlab, "Difference in 5-year DSS (%),\nPORT - no PORT")
   expect_identical(a[c("show_n", "fixed_size", "row_height", "ci_shape")],
                    list(show_n = TRUE, fixed_size = TRUE, row_height = 0.5,
@@ -119,7 +133,7 @@ test_that("a partial sub_args keeps the other defaults and its own headers win",
   expect_identical(a$box_col, "red")
   expect_identical(a$row_height, 0.5)
   expect_identical(a$header_list$count, "N")
-  expect_identical(a$header_list$effect, "5-year DSS\ndifference, %")
+  expect_identical(a$header_list$effect, "5-year DSS\ndifference, % (95% CI)")
   expect_identical(a$axis_args, list(xlim = c(-0.3, 0.3)))
 })
 

@@ -103,7 +103,8 @@ A \code{ggplot} for one panel, otherwise a patchwork. The CATE axis is
 the S(t) or RMST difference for a survival outcome, the risk difference
 for a binary one and the mean difference otherwise; its title names the
 arms as the \code{xlab} of \code{\link[=plt_hte_sub]{plt_hte_sub()}} does, e.g.
-\code{"CATE: S(60) PORT - no PORT"}.
+\code{"CATE: S(60) PORT - no PORT"}, and its negative ticks take the minus
+sign (U+2212).
 \code{attr(p, "subgroup")} holds the subgroup ATEs drawn, laid out as
 \code{get_hte()$subgroup} (\code{NULL} without \code{sub_var}),
 \code{attr(p, "cate_range")} the axis range of \code{range_q} for the figure

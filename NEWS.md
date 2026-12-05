@@ -1,5 +1,21 @@
 # causalR (development version)
 
+* `plt_hte_sub()`, and so `save_hte()`, names the interval in the default
+  effect header, "Risk difference, % (95% CI)" or "Risk ratio (95% CI)" at
+  `conf_level`, and calls the odds ratio of a binary outcome "OR (95% CI)",
+  as the manuscripts' other forest plots do; the two-line survival header of
+  `save_hte()` reads `"5-year DSS\ndifference, % (95% CI)"`. A `header_list`
+  given still wins. The longer header widens a risk-difference page by
+  about 0.7 in (paper-pac HTC distant metastasis paper 7: 10.2 to 10.9 in).
+  Negative numbers in the table, on the axis, on the CATE axis of
+  `plt_hte_cate()` and in its calibration box take the minus sign (U+2212)
+  instead of a hyphen, as the tables write them; "A - B" in a title keeps
+  its hyphen. `save_hte()` passes `imp_args$label_args = list(min_per =
+  0.04)` to `MLR::plt_bar_per()`, which leaves the sectors of the rings
+  under 4% unlabelled: their names and percentages ran into each other
+  (HTC papers 4 and 7, PTC papers 5 and 10). It needs MLR from 2026-12-05
+  (author, 2026-12-05).
+
 * `save_hte()` gives the CATE waterfall 0.43 of the page width, at least
   3.6 in, where it always took 3.6 in (author, 2026-12-04): paper-pac FTC
   distant metastasis papers 3 and 4 had been set by hand to 4.5 and 4.6 in

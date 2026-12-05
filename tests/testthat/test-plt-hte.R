@@ -421,6 +421,8 @@ fp_table <- function(p) {
 }
 fp_col <- function(p, j) fp_table(p)[[j]]
 fp_headers <- function(p) vapply(fp_table(p), `[`, "", 1L)
+# Numbers as the plots write them, a negative one with the minus sign
+minus <- function(s) gsub("-", "\u2212", s, fixed = TRUE)
 
 # Page size of a PDF in inches, from its MediaBox, and its number of pages.
 # cairo_pdf(), save_plt()'s default device, keeps the page objects in
@@ -493,7 +495,7 @@ test_that("plt_hte_sub recomputes the get_hte() subgroup estimates", {
   s90 <- attr(p90, "subgroup")
   expect_equal(s90$estimate, st$estimate)
   expect_equal(s90$conf.low, s90$estimate - stats::qnorm(0.95) * s90$std.error)
-  expect_identical(fp_headers(p90)[3], "Risk difference, %")
+  expect_identical(fp_headers(p90)[3], "Risk difference, % (90% CI)")
 })
 
 test_that("measure = 'ratio' averages the arm scores on a log axis", {
@@ -510,7 +512,7 @@ test_that("measure = 'ratio' averages the arm scores on a log axis", {
   k  <- ax$label != " "        # blank ticks carry the axis line to its range
   expect_equal(ax$at[k], log(as.numeric(ax$label[k])))
   expect_true("1" %in% ax$label)
-  expect_identical(fp_headers(p)[3], "Risk ratio")
+  expect_identical(fp_headers(p)[3], "Risk ratio (95% CI)")
 })
 
 test_that("the automatic axis is that of RegR's forest plots", {
@@ -537,7 +539,7 @@ test_that("the automatic axis is that of RegR's forest plots", {
   # differences: 3-5 evenly spaced round ticks on 0, as printed in percent
   # (-1, 0, 1, 2, 3, 4 before)
   a <- axis_of("diff", "0.017 (0.014, 0.020)", "0.028 (0.021, 0.035)", "0.021 (0.018, 0.024)")
-  expect_identical(a$label, c("-2", "0", "2", "4"))
+  expect_identical(a$label, c("\u22122", "0", "2", "4"))
   expect_equal(a$at, c(-0.02, 0, 0.02, 0.04))
 })
 
@@ -551,8 +553,8 @@ test_that("overall, show_n, show_pvalue and show_pinter set the rows and columns
                      "sex", "F", "M"))
   expect_length(fp_table(p), 3L)              # no P columns by default
   ov <- res$stats[res$stats$measure == "diff", ]
-  expect_identical(fp_col(p, 3)[2], sprintf("%.1f (%.1f, %.1f)", 100 * ov$estimate,
-                                            100 * ov$conf.low, 100 * ov$conf.high))
+  expect_identical(fp_col(p, 3)[2], minus(sprintf("%.1f (%.1f, %.1f)", 100 * ov$estimate,
+                                                  100 * ov$conf.low, 100 * ov$conf.high)))
   expect_length(fp_grobs(p, "polygon"), 6L)   # a diamond for every estimate
   # "All patients" is set like a variable name; the rest of its row is not
   font <- function(lab) {
@@ -569,7 +571,7 @@ test_that("overall, show_n, show_pvalue and show_pinter set the rows and columns
                    c("x", "sub_var", "measure", "estimand", "conf_level", "effect",
                      "overall", "show_n", "show_pvalue", "show_pinter"))
   no_n <- plt_hte_sub(res, sub_var = "stage", show_n = FALSE)
-  expect_identical(fp_headers(no_n), c("Subgroup", "Risk difference, %"))
+  expect_identical(fp_headers(no_n), c("Subgroup", "Risk difference, % (95% CI)"))
 
   both <- plt_hte_sub(res, sub_var = "stage", show_pvalue = TRUE,
                       show_pinter = TRUE)
@@ -868,11 +870,11 @@ test_that("survival: a subgroup no arm follows past `time` is drawn empty", {
   expect_true(is.na(attr(p, "subgroup")$estimate[3]))
   expect_identical(fp_col(p, 3)[row], "\u2014")
   expect_length(fp_grobs(p, "polygon"), 3L)   # no diamond for III
-  expect_identical(fp_headers(p)[3], "5-year DSS difference, %")   # months
+  expect_identical(fp_headers(p)[3], "5-year DSS difference, % (95% CI)")   # months
   # effect fills the empty level in, diamond and all
   pf <- suppressWarnings(plt_hte_sub(res, sub_var = "stage",
                                      effect = list(stage = c(III = "-0.050 (-0.150, 0.050)"))))
-  expect_identical(fp_col(pf, 3)[row], "-5.0 (-15.0, 5.0)")
+  expect_identical(fp_col(pf, 3)[row], "\u22125.0 (\u221215.0, 5.0)")
   expect_length(fp_grobs(pf, "polygon"), 4L)
   # ... and "All patients" follows it from the level's raw arm scores
   s3 <- .hte_arm_scores(res$fit)
@@ -880,7 +882,7 @@ test_that("survival: a subgroup no arm follows past `time` is drawn empty", {
   e3 <- res$stats$estimate[res$stats$measure == "diff"] +
     mean(i3) * (-0.05 - mean((s3$g1 - s3$g0)[i3]))
   expect_true(startsWith(fp_col(pf, 3)[trimws(fp_col(pf, 1)) == "All patients"],
-                         sprintf("%.1f (", 100 * e3)))
+                         minus(sprintf("%.1f (", 100 * e3))))
   # a bare estimate or a level needs the row's own estimate
   expect_error(suppressWarnings(plt_hte_sub(res, sub_var = "stage",
                                             effect = list(stage = c(III = "0.05")))),
@@ -888,7 +890,7 @@ test_that("survival: a subgroup no arm follows past `time` is drawn empty", {
   expect_identical(
     fp_headers(suppressWarnings(plt_hte_sub(res, sub_var = "stage",
                                             measure = "ratio")))[3],
-    "Event risk ratio")
+    "Event risk ratio (95% CI)")
 
   # plt_hte_cate(): that level keeps its curve but gets no subgroup line
   expect_warning(pc <- plt_hte_cate(res, sub_var = "stage", type = "density"),
@@ -1006,13 +1008,13 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
   ov  <- res$stats[res$stats$measure == "diff", ]
   # a difference of risks reads in percentage points by default
   p <- plt_hte_sub(res, sub_var = "stage")
-  expect_identical(fp_headers(p)[3], "Risk difference, %")
+  expect_identical(fp_headers(p)[3], "Risk difference, % (95% CI)")
   expect_identical(fp_col(p, 3)[2],
-                   sprintf("%.1f (%.1f, %.1f)", 100 * ov$estimate,
-                           100 * ov$conf.low, 100 * ov$conf.high))
+                   minus(sprintf("%.1f (%.1f, %.1f)", 100 * ov$estimate,
+                                 100 * ov$conf.low, 100 * ov$conf.high)))
   ax <- fp_grobs(p, "xaxis")[[1L]]
   k  <- ax$label != " "
-  expect_identical(ax$label[k], as.character(round(100 * ax$at[k], 8)))
+  expect_identical(ax$label[k], minus(as.character(round(100 * ax$at[k], 8))))
   # z is 0/1, so the arms are named after it
   expect_true("Risk difference (%), z - no z" %in% fp_texts(p))
   expect_true(all(c("Higher with no z", "Higher with z") %in% fp_texts(p)))
@@ -1023,11 +1025,11 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
 
   p0 <- plt_hte_sub(res, sub_var = "stage", conf_level = 0.9,
                     axis_args = list(percent = FALSE, direction_labels = FALSE))
-  expect_identical(fp_headers(p0)[3], "Risk difference")
+  expect_identical(fp_headers(p0)[3], "Risk difference (90% CI)")
   expect_identical(fp_col(p0, 3)[2],
-                   sprintf("%.3f (%.3f, %.3f)", ov$estimate,
-                           ov$estimate - stats::qnorm(0.95) * ov$std.error,
-                           ov$estimate + stats::qnorm(0.95) * ov$std.error))
+                   minus(sprintf("%.3f (%.3f, %.3f)", ov$estimate,
+                                 ov$estimate - stats::qnorm(0.95) * ov$std.error,
+                                 ov$estimate + stats::qnorm(0.95) * ov$std.error)))
   expect_false(any(c("Higher with no z", "Higher with z") %in% fp_texts(p0)))
   expect_true("Risk difference, z - no z" %in% fp_texts(p0))
 
@@ -1069,7 +1071,11 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
   expect_length(drawn(p3, 14, 10)$heights, 8L)
   # ratios are no percentages
   pr <- plt_hte_sub(res, sub_var = "stage", measure = "ratio")
-  expect_identical(fp_headers(pr)[3], "Risk ratio")
+  expect_identical(fp_headers(pr)[3], "Risk ratio (95% CI)")
+  # an odds ratio of a binary outcome is "OR", as RegR::plt_eff2() writes it
+  po <- plt_hte_sub(res, sub_var = "stage", measure = "OR")
+  expect_identical(fp_headers(po)[3], "OR (95% CI)")
+  expect_true("Odds ratio, z vs no z" %in% fp_texts(po))
 
   expect_error(plt_hte_sub(res, axis_args = list(percent = NA)),
                "`axis_args$percent`", fixed = TRUE)
@@ -1185,7 +1191,7 @@ test_that("plt_hte_sub takes header_list and deprecates est_label", {
                                       p.interaction = "P inter"))
   # the headers left out keep their defaults
   expect_identical(fp_headers(p),
-                   c("Subgroup", "N", "Risk difference, %", "P value", "P inter"))
+                   c("Subgroup", "N", "Risk difference, % (95% CI)", "P value", "P inter"))
   # fp_table() finds the header by "Subgroup", so a renamed one is looked up
   lab <- plt_hte_sub(res, sub_var = "stage", header_list = list(label = "Stage"))
   expect_true("Stage" %in% fp_texts(lab))
@@ -1216,14 +1222,14 @@ test_that("axis_args gathers the axis settings of plt_hte_sub", {
                    axis_args = list(xticks = c(-0.2, 0, 0.2)))
   ax <- fp_grobs(p, "xaxis")[[1L]]
   expect_equal(ax$at, c(-0.2, 0, 0.2))
-  expect_identical(ax$label, c("-20", "0", "20"))
+  expect_identical(ax$label, c("\u221220", "0", "20"))
   # a partial list keeps the other defaults: the direction labels stay on
   expect_true("Higher with z" %in% fp_texts(p))
   # xlim and xticks together, as the notes draw them
   q <- plt_hte_sub(res, sub_var = "stage",
                    axis_args = list(xlim = c(-0.4, 0.4), xticks = c(-0.4, 0, 0.4),
                                     percent = FALSE))
-  expect_identical(fp_grobs(q, "xaxis")[[1L]]$label, c("-0.4", "0", "0.4"))
+  expect_identical(fp_grobs(q, "xaxis")[[1L]]$label, c("\u22120.4", "0", "0.4"))
 
   expect_error(plt_hte_sub(res, axis_args = "x"), "`axis_args`")
   expect_error(plt_hte_sub(res, axis_args = list(ticks_at = 0)), "ticks_at")
@@ -1386,6 +1392,27 @@ test_that("plt_hte_cate writes the calibration rows with P < 0.05 in the first p
   expect_null(text_of(plt_hte_cate(r)))
   expect_false(grepl("calibration", plt_hte_cate(r)$labels$caption))
   expect_error(plt_hte_cate(res, show_calibration = NA), "`show_calibration` must be TRUE or FALSE")
+})
+
+test_that("plt_hte_cate writes negative ticks and calibration values with a minus sign", {
+  res <- dep_res()
+  r <- res
+  # CATEs on both sides of 0, so the CATE axis has negative ticks
+  r$data$.cate <- r$data$.cate - stats::median(r$data$.cate)
+  r$calibration$p.value <- c(0.0004, 0.2)
+  r$calibration$estimate <- c(-0.5, 0.4)
+  for (type in c("waterfall", "density")) {
+    p  <- plt_hte_cate(r, type = type)
+    pp <- ggplot2::ggplot_build(p)$layout$panel_params[[1]][[
+      if (type == "waterfall") "y" else "x"]]
+    at  <- pp$get_breaks()
+    lab <- pp$get_labels()
+    ok  <- !is.na(at)
+    expect_true(any(at[ok] < 0))
+    expect_identical(unname(lab[ok]),
+                     sub("^-", "−", format(at[ok], trim = TRUE, justify = "left")))
+  }
+  expect_identical(text_of(plt_hte_cate(r))$label[3], "−0.50, P < 0.001")
 })
 
 test_that("plt_hte_cate sets the calibration test in bold labels aligned on the colons", {

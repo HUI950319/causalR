@@ -12,7 +12,7 @@ save_hte(
   sub_args = list(show_n = TRUE, fixed_size = TRUE, row_height = 0.5, ci_shape =
     c("normal", "summary")),
   imp_args = list(mode = "bar_per2", per_position = c(0.26, 0.08, 0.93, 0.93), labs_args
-    = list(x = "Variable importance", y = NULL)),
+    = list(x = "Variable importance", y = NULL), label_args = list(min_per = 0.04)),
   cate_args = list(),
   top_height = NULL,
   color = NULL,
@@ -54,7 +54,7 @@ variance for the subgroups, a summary diamond for all patients.}
 probabilities (the default \code{measure = "diff"} of a survival forest
 of \code{S(time)}), the count and effect headers and the axis title of
 \code{\link[=plt_hte_sub]{plt_hte_sub()}} break onto two lines, e.g. \code{"N\\n(PORT / no PORT)"},
-\code{"5-year DSS\\ndifference, \%"} and \code{"Difference in 5-year DSS (\%),\\nPORT - no PORT"}, so the table is narrower. A \code{header_list}
+\code{"5-year DSS\\ndifference, \% (95\% CI)"} and \code{"Difference in 5-year DSS (\%),\\nPORT - no PORT"}, so the table is narrower. A \code{header_list}
 given here is merged over these headers; \code{xlab = NULL} restores the
 one-line title. Other measures and outcomes keep the one-line
 defaults.}
@@ -72,6 +72,12 @@ the defaults in the usage as \code{sub_args} is. Fields are checked against
 \item{\code{per_position}}{Default \code{c(0.26, 0.08, 0.93, 0.93)}: left,
 bottom, width and height of the rings, as fractions of the panel.}
 \item{\code{labs_args}}{Default \code{list(x = "Variable importance", y = NULL)}.}
+\item{\code{label_args}}{Default \code{list(min_per = 0.04)}: a sector of the
+rings under 4 percent of the importance gets neither its name nor its
+percentage, which in the inset ran into those of the next sectors
+(paper-pac HTC distant metastasis papers 4 and 7). \code{min_per = 0}
+labels every sector; other fields style the labels as in
+\code{MLR::plt_bar_per()}, merged with this one.}
 \item{others}{Any other argument of \code{MLR::plt_bar_per()}, e.g.
 \code{bar_per_palette} or \code{fmt_args}.}
 }}
