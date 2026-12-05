@@ -1,11 +1,13 @@
 # causalR (development version)
 
-* `plt_hte_sub()`, and so `save_hte()`, names the interval in the default
+* `plt_hte_sub()` names the interval in the default
   effect header, "Risk difference, % (95% CI)" or "Risk ratio (95% CI)" at
   `conf_level`, and calls the odds ratio of a binary outcome "OR (95% CI)",
-  as the manuscripts' other forest plots do; the two-line survival header of
-  `save_hte()` reads `"5-year DSS\ndifference, % (95% CI)"`. A `header_list`
-  given still wins. The longer header widens a risk-difference page by
+  as the manuscripts' other forest plots do. The automatic effect header in
+  `save_hte()` always uses `(95% CI)`, including the two-line survival header
+  `"5-year DSS\ndifference, % (95% CI)"`. Its interval limits follow
+  `sub_args$conf_level`. A custom `header_list$effect` takes precedence.
+  The longer header widens a risk-difference page by
   about 0.7 in (paper-pac HTC distant metastasis paper 7: 10.2 to 10.9 in).
   Negative numbers in the table, on the axis, on the CATE axis of
   `plt_hte_cate()` and in its calibration box take the minus sign (U+2212)

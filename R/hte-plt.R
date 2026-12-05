@@ -72,6 +72,28 @@
   if (identical(a$target, "RMST")) y >= a$time else y > a$time
 }
 
+# Names for the forest plot's effect column and axis on each outcome scale.
+#' @keywords internal
+#' @noRd
+.hte_sub_labels <- function(a, measure, percent, ci_label) {
+  scale <- if (identical(a$outcome_type, "survival")) {
+    if (identical(a$target, "RMST")) "RMST" else "S"
+  } else {
+    a$outcome_type
+  }
+  pct <- percent && measure == "diff" && scale %in% c("S", "binary")
+  name <- switch(measure,
+    diff  = switch(scale, S = sprintf("%s-year DSS difference", format(a$time / 12)),
+                   RMST = sprintf("RMST(%s) difference", format(a$time)),
+                   binary = "Risk difference", continuous = "Mean difference"),
+    ratio = switch(scale, S = "Event risk ratio", RMST = "RMST ratio",
+                   binary = "Risk ratio", continuous = "Ratio of means"),
+    OR    = switch(scale, S = "Event odds ratio", binary = "Odds ratio"))
+  header_name <- if (measure == "OR" && scale == "binary") "OR" else name
+  list(scale = scale, percent = pct, name = name,
+       header = sprintf("%s%s %s", header_name, if (pct) ", %" else "", ci_label))
+}
+
 # Axis label of the CATE, on the "diff" scale of get_hte().
 #' @keywords internal
 #' @noRd
@@ -1086,11 +1108,9 @@ plt_hte_sub <- function(x,
 
   a <- attr(x, "analysis")
   d <- .hte_sub_data(x$data, sub_var, a$cat_var)
-  scale <- if (identical(a$outcome_type, "survival")) {
-    if (identical(a$target, "RMST")) "RMST" else "S"
-  } else {
-    a$outcome_type
-  }
+  labels <- .hte_sub_labels(a, measure, percent,
+                            sprintf("(%s%% CI)", format(100 * conf_level)))
+  scale <- labels$scale
   if (measure != "diff" &&
       (length(x$fit$clusters) || !is.null(x$fit$sample.weights)))
     stop("`ratio` and `OR` do not support forests with `clusters` or `sample.weights`; use measure = \"diff\".",
@@ -1313,19 +1333,11 @@ plt_hte_sub <- function(x,
 
   # ---- Table ----------------------------------------------------------------
   ref <- setdiff(levels(factor(d[[a$cat_var]])), a$treated)[1L]
-  t_x <- format(a$time)
   t_y <- format(a$time / 12)
   # A difference of probabilities reads in percentage points
-  pct <- percent && measure == "diff" && scale %in% c("S", "binary")
+  pct <- labels$percent
   k_x <- if (pct) 100 else 1
-  lab <- switch(measure,
-    # time in months, written in years as RegR does: S(120) is 10-year DSS
-    diff  = switch(scale, S = sprintf("%s-year DSS difference", t_y),
-                   RMST = sprintf("RMST(%s) difference", t_x),
-                   binary = "Risk difference", continuous = "Mean difference"),
-    ratio = switch(scale, S = "Event risk ratio", RMST = "RMST ratio",
-                   binary = "Risk ratio", continuous = "Ratio of means"),
-    OR    = switch(scale, S = "Event odds ratio", binary = "Odds ratio"))
+  lab <- labels$name
   # An exposure whose levels read yes / no is named after its column
   arms <- .hte_arm_names(a$cat_var, a$treated, ref)
   # Long arm names (over 24 characters together, e.g. "Beyond strap muscles"
@@ -1422,9 +1434,7 @@ plt_hte_sub <- function(x,
                      if (!isFALSE(show_n))
                        hd("count", sprintf(if (wrap) "N (%s /\n%s)" else "N (%s / %s)",
                                            a$treated, ref)),
-                     hd("effect", paste0(if (measure == "OR" && scale == "binary") "OR" else lab,
-                                         if (pct) ", %",
-                                         sprintf(" (%s%% CI)", format(100 * conf_level)))),
+                     hd("effect", labels$header),
                      if (show_pvalue) hd("p.value", "P"),
                      if (show_pinter) hd("p.interaction", "P for interaction")),
                    "\n", fixed = TRUE)

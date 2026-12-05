@@ -43,6 +43,8 @@ here, the first entry for a name winning; \code{NULL} given ignores it.}
 \code{x}, \code{sub_var}, \code{name_map} and \code{save}. A partial list is merged over the
 defaults written out in the usage, so only the fields given change;
 unknown or duplicated fields are rejected.
+The default effect column heading always displays \verb{(95\% CI)}.
+\code{sub_args$conf_level} controls the intervals in the table and forest plot.
 \describe{
 \item{\code{show_n}}{\code{TRUE} (default): the patients per arm.}
 \item{\code{fixed_size}}{\code{TRUE} (default): the plot is pinned to the size its

@@ -112,8 +112,10 @@ test_that("the rings leave sectors under 4% of the importance unlabelled", {
 
 test_that("the forest plot gets two-line headers named after the arms", {
   res <- save_res()
-  out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "cate"))
+  out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "cate",
+                                      sub_args = list(conf_level = 0.60)))
   a   <- out$args
+  expect_identical(a$conf_level, 0.60)
   expect_identical(a$header_list$count, "N\n(PORT / no PORT)")
   expect_identical(a$header_list$effect, "5-year DSS\ndifference, % (95% CI)")
   expect_identical(a$xlab, "Difference in 5-year DSS (%),\nPORT - no PORT")
@@ -137,12 +139,18 @@ test_that("a partial sub_args keeps the other defaults and its own headers win",
   expect_identical(a$axis_args, list(xlim = c(-0.3, 0.3)))
 })
 
-test_that("other measures keep the one-line defaults of plt_hte_sub()", {
+test_that("the one-line effect header is fixed while the intervals follow conf_level", {
   res <- save_res()
-  out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "cate",
-                                      sub_args = list(measure = "ratio")))
-  expect_null(out$args$header_list)
+  out <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "none",
+                                      sub_args = list(measure = "ratio", conf_level = 0.60)))
+  expect_identical(out$args$header_list$effect, "Event risk ratio (95% CI)")
   expect_null(out$args$xlab)
+  direct <- suppressWarnings(plt_hte_sub(res, sub_var = "sex", measure = "ratio",
+                                         conf_level = 0.60))
+  expect_identical(attr(out$plot, "subgroup"), attr(direct, "subgroup"))
+  custom <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "none",
+    sub_args = list(conf_level = 0.60, header_list = list(effect = "My estimate (60% CI)"))))
+  expect_identical(custom$args$header_list$effect, "My estimate (60% CI)")
 })
 
 test_that("the page is the forest plot's width plus the margin of the top panel", {

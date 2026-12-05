@@ -36,6 +36,8 @@
 #'   `x`, `sub_var`, `name_map` and `save`. A partial list is merged over the
 #'   defaults written out in the usage, so only the fields given change;
 #'   unknown or duplicated fields are rejected.
+#'   The default effect column heading always displays `(95% CI)`.
+#'   `sub_args$conf_level` controls the intervals in the table and forest plot.
 #'   \describe{
 #'     \item{`show_n`}{`TRUE` (default): the patients per arm.}
 #'     \item{`fixed_size`}{`TRUE` (default): the plot is pinned to the size its
@@ -236,21 +238,26 @@ save_hte <- function(x,
   measure <- if (is.null(sub_args[["measure"]])) "diff" else sub_args[["measure"]][1L]
   pct     <- sub_args[["axis_args"]][["percent"]]
   pct     <- is.null(pct) || isTRUE(pct)
+  header <- .hte_sub_labels(a, match.arg(measure, c("diff", "ratio", "OR")),
+                            pct, ci_label = "(95% CI)")$header
   if (identical(a$outcome_type, "survival") && !identical(a$target, "RMST") &&
       identical(measure, "diff")) {
     ref  <- setdiff(levels(factor(x$data[[a$cat_var]])), a$treated)[1L]
     arms <- .hte_arm_names(a$cat_var, a$treated, ref)
     t_y  <- format(a$time / 12)
-    cl   <- sub_args[["conf_level"]]
-    if (!is.numeric(cl) || length(cl) != 1L) cl <- formals(plt_hte_sub)$conf_level
     two  <- list(
       header_list = list(count  = sprintf("N\n(%s / %s)", arms[1L], arms[2L]),
-                         effect = sprintf("%s-year DSS\ndifference%s (%s%% CI)", t_y,
-                                          if (pct) ", %" else "",
-                                          format(100 * cl))),
+                         effect = sub(" difference", "\ndifference", header, fixed = TRUE)),
       xlab = sprintf("Difference in %s-year DSS%s,\n%s - %s", t_y,
                      if (pct) " (%)" else "", arms[1L], arms[2L]))
     sub_args <- utils::modifyList(two, sub_args, keep.null = TRUE)
+  }
+  # NULL selects the ordinary one-line effect heading, including when it
+  # explicitly replaces the two-line survival heading.
+  heads <- sub_args[["header_list"]]
+  if (is.null(heads) ||
+      (is.list(heads) && !is.data.frame(heads) && is.null(heads[["effect"]]))) {
+    sub_args$header_list$effect <- header
   }
 
   # `x` goes in by name, so the calls do not carry the whole result
