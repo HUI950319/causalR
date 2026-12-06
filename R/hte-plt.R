@@ -135,10 +135,16 @@
 # Numbers drawn on the plots take the minus sign (U+2212) instead of the
 # hyphen R prints, as the manuscripts' tables write them (author,
 # 2026-12-05, paper-pac HTC distant metastasis papers 4, 7 and 8). Only a
-# hyphen that starts a number changes, so "A - B" in a title stays.
+# hyphen that starts a number changes, so "A - B" in a title stays. A number
+# that rounds to zero takes no sign: "-0.0" read as a negative estimate
+# (paper-pac PTC distant metastasis paper 15, White -0.2 (-0.3, -0.0),
+# 2026-12-06).
 #' @keywords internal
 #' @noRd
-.hte_minus <- function(s) gsub("(^|[ (,])-(?=[0-9.])", "\\1\u2212", s, perl = TRUE)
+.hte_minus <- function(s) {
+  s <- gsub("(^|[ (,])[-\u2212](0+(?:\\.0*)?|\\.0+)(?![0-9.])", "\\1\\2", s, perl = TRUE)
+  gsub("(^|[ (,])-(?=[0-9.])", "\\1\u2212", s, perl = TRUE)
+}
 
 # The default tick labels of a continuous ggplot2 scale, with the minus sign.
 #' @keywords internal

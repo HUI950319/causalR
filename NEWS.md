@@ -1,5 +1,10 @@
 # causalR (development version)
 
+* Numbers that round to zero print without a sign in `plt_hte_sub()`,
+  `plt_hte_cate()` and `save_hte()`: "White -0.2 (-0.3, -0.0)" read as an
+  upper limit below zero (paper-pac PTC distant metastasis papers 15, 17
+  and 18, 2026-12-06). Other numbers keep the minus sign.
+
 * `plt_hte_sub()` names the interval in the default
   effect header, "Risk difference, % (95% CI)" or "Risk ratio (95% CI)" at
   `conf_level`, and calls the odds ratio of a binary outcome "OR (95% CI)",

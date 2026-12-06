@@ -58,3 +58,14 @@ test_that("a given xlim keeps the automatic ticks at its ends", {
   expect_identical(ticks(c(-0.3, 0.1)), c(paste0(m, c("30", "20", "10")), "0", "10"))
   expect_identical(ticks(c(-1, 1)), c(paste0(m, c("100", "50")), "0", "50", "100"))
 })
+
+# A negative estimate that rounds to zero printed as "-0.0" (paper-pac PTC
+# distant metastasis paper 15: White -0.2 (-0.3, -0.0), 2026-12-06): a
+# number that rounds to zero takes no sign.
+test_that("numbers that round to zero print without a minus sign", {
+  m <- "−"
+  expect_identical(.hte_minus("-0.2 (-0.3, -0.0)"), paste0(m, "0.2 (", m, "0.3, 0.0)"))
+  expect_identical(.hte_minus("-0.00 (-0.05, 0.10)"), paste0("0.00 (", m, "0.05, 0.10)"))
+  expect_identical(.hte_minus(c("-0", "-0.001", "A - B")), c("0", paste0(m, "0.001"), "A - B"))
+  expect_identical(.hte_minus(paste0(m, "0.0")), "0.0")
+})
