@@ -80,7 +80,10 @@
 #'   waterfall, other than `x` and `save`; `list()` (default) keeps all of
 #'   its defaults. The caption of [plt_hte_cate()] is dropped, to be written
 #'   in the figure legend; `attr(p, "cate_range")` keeps the patients it
-#'   counts beyond the axis.
+#'   counts beyond the axis. `percent` follows the forest plot: `TRUE` when
+#'   it draws a difference of probabilities in percentage points
+#'   (`measure = "diff"` and `axis_args$percent`, the defaults), so both
+#'   panels read in one unit.
 #' @param top_height `NULL` (default) or a single positive number: the height
 #'   of the top panel in inches. `NULL` gives the importance bars 0.52 of the
 #'   page width, at least 4.1 in (5 in on a 9.6 in page), and the CATE
@@ -111,7 +114,9 @@
 #' The width is that of the forest plot, `attr(, "plot_size")` of
 #' [plt_hte_sub()], plus 0.5 in for the panel tags and margins under the
 #' importance bars, or 1.2 in under the CATE waterfall, whose axis title and
-#' tick labels push the forest plot to the right. The height is the top
+#' tick labels push the forest plot to the right, widened to the width the
+#' stacked panels take when the top panel's axis title and ticks need more
+#' (rounded up to 0.1 in). The height is the top
 #' panel, the forest plot and 0.6 in of margins. Each panel has a margin of 20
 #' points at the top and left, and the panels are tagged A and B outside their
 #' top left corner. With `panel = "none"` the page is the forest plot's own
@@ -238,8 +243,13 @@ save_hte <- function(x,
   measure <- if (is.null(sub_args[["measure"]])) "diff" else sub_args[["measure"]][1L]
   pct     <- sub_args[["axis_args"]][["percent"]]
   pct     <- is.null(pct) || isTRUE(pct)
-  header <- .hte_sub_labels(a, match.arg(measure, c("diff", "ratio", "OR")),
-                            pct, ci_label = "(95% CI)")$header
+  labels <- .hte_sub_labels(a, match.arg(measure, c("diff", "ratio", "OR")),
+                            pct, ci_label = "(95% CI)")
+  header <- labels$header
+  # The waterfall reads in percentage points when the forest plot does
+  # (paper-pac PTC distant metastasis papers 11-20 had 0.025 over 2.5%,
+  # 2026-12-06); a `percent` in `cate_args` wins
+  if (!"percent" %in% names(cate_args)) cate_args$percent <- labels$percent
   if (identical(a$outcome_type, "survival") && !identical(a$target, "RMST") &&
       identical(measure, "diff")) {
     ref  <- setdiff(levels(factor(x$data[[a$cat_var]])), a$treated)[1L]
@@ -248,7 +258,7 @@ save_hte <- function(x,
     two  <- list(
       header_list = list(count  = sprintf("N\n(%s / %s)", arms[1L], arms[2L]),
                          effect = sub(" difference", "\ndifference", header, fixed = TRUE)),
-      xlab = sprintf("Difference in %s-year DSS%s,\n%s - %s", t_y,
+      xlab = sprintf("Difference in %s-year DSS%s,\n%s \u2212 %s", t_y,
                      if (pct) " (%)" else "", arms[1L], arms[2L]))
     sub_args <- utils::modifyList(two, sub_args, keep.null = TRUE)
   }
@@ -273,7 +283,7 @@ save_hte <- function(x,
     # The bars take 0.52 of the page width, at least 4.1 in: a fixed 4.1 in
     # made a wide page a flat one (author, 2026-12-04, who preferred paper-pac
     # FTC M1 paper 6 at 5 in on a 9.6 in page)
-    h_top <- max(4.1, round(0.52 * (sz[[1L]] + w_pad), 1))
+    h_of  <- function(w) max(4.1, round(0.52 * w, 1))
   } else if (panel == "cate") {
     p_top <- do.call(plt_hte_cate, c(list(quote(x)), cate_args))
     rng   <- attr(p_top, "cate_range")
@@ -282,20 +292,29 @@ save_hte <- function(x,
     w_pad <- 1.2
     # 0.43 of the page width, at least 3.6 in, as FTC M1 papers 3 and 4 were
     # set by hand (4.5 and 4.6 in on 10.2 and 10.8 in pages; author, 2026-12-04)
-    h_top <- max(3.6, round(0.43 * (sz[[1L]] + w_pad), 1))
+    h_of  <- function(w) max(3.6, round(0.43 * w, 1))
   }
-  if (!is.null(top_height)) h_top <- top_height
 
   if (panel == "none") {
     p    <- p_sub
     size <- c(width = sz[[1L]], height = sz[[2L]])
   } else {
-    p  <- (p_top + p_sub +
-             patchwork::plot_layout(ncol = 1, heights = c(h_top, sz[[2L]])) &
-             ggplot2::theme(plot.margin = ggplot2::margin(20, 5.5, 5.5, 20)))
-    p  <- UtilsR::fmt_strip(p, strip = FALSE)
-    p  <- UtilsR::fmt_tag(p, label_position = "tl-out")
-    size <- c(width = sz[[1L]] + w_pad, height = h_top + sz[[2L]] + 0.6)
+    stack <- function(h_top) {
+      p <- (p_top + p_sub +
+              patchwork::plot_layout(ncol = 1, heights = c(h_top, sz[[2L]])) &
+              ggplot2::theme(plot.margin = ggplot2::margin(20, 5.5, 5.5, 20)))
+      p <- UtilsR::fmt_strip(p, strip = FALSE)
+      UtilsR::fmt_tag(p, label_position = "tl-out")
+    }
+    # At least the width the stacked panels take: a two-line axis title and
+    # wide ticks of the top panel pushed the forest plot past a page of its
+    # width plus `w_pad`, cutting off the right border of the waterfall and
+    # the last tick of the forest axis (paper-pac PTC distant metastasis
+    # papers 11, 12 and 20, 2026-12-06)
+    width <- max(sz[[1L]] + w_pad, .hte_stack_width(stack(1)))
+    h_top <- if (is.null(top_height)) h_of(width) else top_height
+    p     <- stack(h_top)
+    size  <- c(width = width, height = h_top + sz[[2L]] + 0.6)
   }
   attr(p, "plot_size")  <- size
   attr(p, "cate_range") <- rng
@@ -308,6 +327,25 @@ save_hte <- function(x,
     do.call(RegR::save_plt, c(list(plot = p), save))
   }
   p
+}
+
+# The width in inches, rounded up to 0.1 in, that a patchwork of a pinned
+# forest plot takes: its columns are fixed but for the null widths of free
+# panels. Measured on a null PDF device, the metrics RegR::save_plt() writes
+# with, handing back the device that was current.
+#' @keywords internal
+#' @noRd
+.hte_stack_width <- function(p) {
+  prev <- grDevices::dev.cur()
+  grDevices::pdf(NULL)
+  dev <- grDevices::dev.cur()
+  on.exit({
+    grDevices::dev.off(dev)
+    if (prev > 1L) grDevices::dev.set(prev)
+  })
+  w <- sum(grid::convertWidth(patchwork::patchworkGrob(p)$widths, "in",
+                              valueOnly = TRUE))
+  ceiling(10 * w - 1e-8) / 10
 }
 
 # A bare `save$filename` label ("Supplementary Figure 13") is completed from

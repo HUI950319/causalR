@@ -94,10 +94,12 @@
        header = sprintf("%s%s %s", header_name, if (pct) ", %" else "", ci_label))
 }
 
-# Axis label of the CATE, on the "diff" scale of get_hte().
+# Axis label of the CATE, on the "diff" scale of get_hte(); `percent` names
+# the percentage points of a difference of probabilities. The arms are joined
+# by the minus sign (U+2212), as the forest plot's axis title joins them.
 #' @keywords internal
 #' @noRd
-.hte_cate_label <- function(x) {
+.hte_cate_label <- function(x, percent = FALSE) {
   a    <- attr(x, "analysis")
   ref  <- setdiff(levels(factor(x$data[[a$cat_var]])), a$treated)[1L]
   what <- switch(a$outcome_type,
@@ -106,12 +108,15 @@
                                       format(a$time)),
                  binary     = "risk",
                  continuous = "mean")
+  if (percent) what <- paste(what, "difference (%),")
   arms <- .hte_arm_names(a$cat_var, a$treated, ref)
   # Long arm names go on a second line, as in plt_hte_sub(): on one line the
   # y title of the save_hte() waterfall ran past its panel and under the tag
-  # (2026-12-04, paper-pac PTC distant metastasis paper 9)
-  sprintf("CATE: %s%s%s - %s", what,
-          if (sum(nchar(arms)) > 24L) "\n" else " ", arms[1L], arms[2L])
+  # (2026-12-04, paper-pac PTC distant metastasis paper 9). The unit takes as
+  # much of the line.
+  long <- sum(nchar(arms)) + if (percent) nchar(" difference (%),") else 0L
+  sprintf("CATE: %s%s%s \u2212 %s", what,
+          if (long > 24L) "\n" else " ", arms[1L], arms[2L])
 }
 
 # Names of the two arms, treated first. An exposure whose levels read
@@ -780,7 +785,8 @@ plt_hte_dep <- function(x,
 #'   }
 #' @param xlab `NULL` (default) or a single string for the axis title. `NULL`
 #'   names the measure and the comparison, treated arm first, e.g.
-#'   `"Difference in 3-year DSS (%), NACT - no NACT"`. An exposure whose two
+#'   `"Difference in 3-year DSS (%), NACT - no NACT"`, the arms joined by
+#'   the minus sign (U+2212) rather than a hyphen. An exposure whose two
 #'   levels read yes / no (`Yes`/`No`, `1`/`0`, `TRUE`/`FALSE`, in any case) is
 #'   named after `cat_var`, as here, also when the treated level is the "no"
 #'   one (`"no NACT - NACT"`); otherwise its levels name the arms. Arm names
@@ -1657,7 +1663,7 @@ plt_hte_sub <- function(x,
               if (scale == "S") sprintf(" at %s years", t_y) else "",
               if (wrap) "\n" else " ", arms[1L], arms[2L])
     } else {
-      sprintf("%s%s,%s%s - %s",
+      sprintf("%s%s,%s%s \u2212 %s",
               if (scale == "S") sprintf("Difference in %s-year DSS", t_y) else lab,
               if (pct) " (%)" else "", if (wrap) "\n" else " ", arms[1L], arms[2L])
     }
@@ -1977,6 +1983,13 @@ plt_hte_sub <- function(x,
 #'   come from every patient. `NULL` draws one bar per patient, as do
 #'   `sub_var`, whose bars are coloured by level, and `show_ci`, whose
 #'   intervals are per patient. Only used by `type = "waterfall"`.
+#' @param percent `FALSE` (default) or `TRUE`: label the CATE axis of a
+#'   difference of probabilities -- S(t) of a survival outcome, the risk of a
+#'   binary one -- in percentage points, as [plt_hte_sub()] does by default,
+#'   and name the unit in its title, e.g. `"CATE: risk difference (%),
+#'   z - no z"`. Only the labels change: the bars, `attr(p, "cate_range")`
+#'   and the calibration test keep the probability scale. Not used for RMST
+#'   and continuous outcomes. [save_hte()] sets it to match its forest plot.
 #' @param color `NULL` (default) or a character vector of colour names or hex
 #'   codes, for example a manuscript palette such as `my_color[c(3, 9)]`.
 #'   With `sub_var`, one colour per level for the bars or curves and the
@@ -2009,8 +2022,8 @@ plt_hte_sub <- function(x,
 #'   the S(t) or RMST difference for a survival outcome, the risk difference
 #'   for a binary one and the mean difference otherwise; its title names the
 #'   arms as the `xlab` of [plt_hte_sub()] does, e.g.
-#'   `"CATE: S(60) PORT - no PORT"`, and its negative ticks take the minus
-#'   sign (U+2212).
+#'   `"CATE: S(60) PORT - no PORT"`, and its negative ticks and the sign
+#'   between the arms take the minus sign (U+2212).
 #'   `attr(p, "subgroup")` holds the subgroup ATEs drawn, laid out as
 #'   `get_hte()$subgroup` (`NULL` without `sub_var`),
 #'   `attr(p, "cate_range")` the axis range of `range_q` for the figure
@@ -2057,6 +2070,7 @@ plt_hte_cate <- function(x,
                          show_calibration = TRUE,
                          range_q    = "auto",
                          max_bars   = 1000,
+                         percent    = FALSE,
                          color      = NULL,
                          title      = NULL,
                          save       = list()) {
@@ -2078,7 +2092,7 @@ plt_hte_cate <- function(x,
            call. = FALSE)
   }
   flags <- list(show_ci = show_ci, overall = overall,
-                show_calibration = show_calibration)
+                show_calibration = show_calibration, percent = percent)
   for (nm in names(flags))
     if (!is.logical(flags[[nm]]) || length(flags[[nm]]) != 1L ||
         is.na(flags[[nm]]))
@@ -2148,7 +2162,16 @@ plt_hte_cate <- function(x,
     sqrt(as.numeric(stats::predict(fit, estimate.variance = TRUE)$variance.estimates))
 
   # ---- One panel per variable ------------------------------------------------
-  lab  <- .hte_cate_label(x)
+  # A difference of probabilities in percentage points, as plt_hte_sub()
+  # draws it: only the axis labels change, the estimates keep their scale
+  pct  <- percent && (identical(a$outcome_type, "binary") ||
+                        (identical(a$outcome_type, "survival") &&
+                           !identical(a$target, "RMST")))
+  lab  <- .hte_cate_label(x, pct)
+  # The CATE axis writes its negative ticks with the minus sign
+  cate_lab <- function(b) minus_lab(round(k * b, 10))
+  environment(cate_lab) <- list2env(
+    list(k = if (pct) 100 else 1, minus_lab = .hte_minus_lab), parent = baseenv())
   cate <- d$.cate
   # Axis range from every patient, shared by the panels; the ATE lines stay in view
   if (identical(range_q, "auto")) {
@@ -2317,7 +2340,7 @@ plt_hte_cate <- function(x,
          type = type, show_ci = show_ci, overall = overall, lab = lab,
          level_cols = level_cols, grad = grad, dens = dens, rng = rng,
          oob_keep = oob_keep, oob_squish = oob_squish, binned = binned,
-         max_bars = max_bars, minus_lab = .hte_minus_lab),
+         max_bars = max_bars, minus_lab = cate_lab),
     parent = baseenv())
   plots <- lapply(if (length(sub_var)) sub_var else list(NULL), panel)
   cal_lab <- if (show_calibration) .hte_calib_label(x$calibration)

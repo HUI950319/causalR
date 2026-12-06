@@ -274,6 +274,8 @@ test_that("the panels hold the TOC and q times the TOC", {
   expect_equal(range(toc$q), c(0.05, 1))
   expect_identical(p$labels$x, "Treated fraction (q)")
   expect_match(p$labels$y, "S(60)", fixed = TRUE)
+  # the arms are joined by the minus sign, not a hyphen
+  expect_match(p$labels$y, " \u2212 ")
   expect_match(p$labels$caption, "all 800 patients")
   expect_true(any(vapply(p$layers, function(l) inherits(l$geom, "GeomRibbon"),
                          logical(1L))))

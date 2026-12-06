@@ -49,6 +49,19 @@ capture_call <- function(fun, pkg, ...) {
 }
 capture_sub <- function(...) capture_call("plt_hte_sub", "causalR", ...)
 
+# The top panel: the first plot of the patchworks fmt_tag() nests
+top_of <- function(p) {
+  while (inherits(p, "patchwork")) p <- p[[1L]]
+  p
+}
+# The width in inches the stacked panels take, on the PDF metrics of
+# RegR::save_plt()
+page_need <- function(p) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  sum(grid::convertWidth(patchwork::patchworkGrob(p)$widths, "in", valueOnly = TRUE))
+}
+
 test_that("save_hte() has the usage of its contract", {
   expect_identical(names(formals(save_hte)),
                    c("x", "sub_var", "panel", "name_map", "sub_args",
@@ -118,7 +131,7 @@ test_that("the forest plot gets two-line headers named after the arms", {
   expect_identical(a$conf_level, 0.60)
   expect_identical(a$header_list$count, "N\n(PORT / no PORT)")
   expect_identical(a$header_list$effect, "5-year DSS\ndifference, % (95% CI)")
-  expect_identical(a$xlab, "Difference in 5-year DSS (%),\nPORT - no PORT")
+  expect_identical(a$xlab, "Difference in 5-year DSS (%),\nPORT \u2212 no PORT")
   expect_identical(a[c("show_n", "fixed_size", "row_height", "ci_shape")],
                    list(show_n = TRUE, fixed_size = TRUE, row_height = 0.5,
                         ci_shape = c("normal", "summary")))
@@ -159,7 +172,9 @@ test_that("the page is the forest plot's width plus the margin of the top panel"
   sz  <- attr(suppressWarnings(do.call(plt_hte_sub, sub$args)), "plot_size")
   # the CATE waterfall takes 0.43 of the page width, at least 3.6 in (FTC M1
   # papers 3 and 4 were set by hand to 4.5 and 4.6 in on 10.2 and 10.8 in pages)
-  wc <- sz[[1]] + 1.2
+  wc <- attr(sub$plot, "plot_size")[["width"]]
+  expect_gte(wc, sz[[1]] + 1.2)
+  expect_lt(wc, max(sz[[1]] + 1.2, page_need(sub$plot)) + 0.1)
   expect_gt(wc, 3.6 / 0.43)
   expect_equal(unname(attr(sub$plot, "plot_size")),
                unname(c(wc, round(0.43 * wc, 1) + sz[[2]] + 0.6)))
@@ -173,7 +188,9 @@ test_that("the page is the forest plot's width plus the margin of the top panel"
   imp <- suppressWarnings(save_hte(res, sub_var = "sex", panel = "importance"))
   # the importance bars take 0.52 of the page width, at least 4.1 in, so a
   # wide page is not a flat one (FTC M1 paper 6: 5 in on a 9.6 in page)
-  w <- sz[[1]] + 0.5
+  w <- attr(imp, "plot_size")[["width"]]
+  expect_gte(w, sz[[1]] + 0.5)
+  expect_lt(w, max(sz[[1]] + 0.5, page_need(imp)) + 0.1)
   expect_gt(w, 4.1 / 0.52)
   expect_equal(unname(attr(imp, "plot_size")),
                unname(c(w, round(0.52 * w, 1) + sz[[2]] + 0.6)))
@@ -192,7 +209,7 @@ test_that("panel = 'none' gives the forest plot alone at its own size", {
   expect_equal(unname(attr(out$plot, "plot_size")), unname(sz))
   expect_named(attr(out$plot, "plot_size"), c("width", "height"))
   expect_identical(out$args$box_col, UtilsR::pal_get("PiYG")[c(3L, 9L)])
-  expect_identical(out$args$xlab, "Difference in 5-year DSS (%),\nPORT - no PORT")
+  expect_identical(out$args$xlab, "Difference in 5-year DSS (%),\nPORT \u2212 no PORT")
   # a survival forest has the ATE only
   expect_error(suppressWarnings(save_hte(res, sub_var = "sex", panel = "none",
                                          sub_args = list(estimand = "ATO"))),
@@ -206,10 +223,11 @@ test_that("panel = 'auto' draws the importance bars only for a top-three variabl
   top3 <- utils::head(imp$variable[order(-imp$importance)], 3L)
   for (v in c("sex", "grp")) {
     p   <- suppressWarnings(save_hte(res, sub_var = v))
-    pad <- if (v %in% top3) 0.5 else 1.2
-    sz  <- attr(suppressWarnings(capture_sub(res, sub_var = v, panel = "cate"))$plot,
-                "plot_size")
-    expect_equal(unname(attr(p, "plot_size")[1]), unname(sz[1] - 1.2 + pad))
+    top <- if (v %in% top3) "importance" else "cate"
+    one <- suppressWarnings(save_hte(res, sub_var = v, panel = top))
+    expect_equal(attr(p, "plot_size"), attr(one, "plot_size"))
+    expect_identical(identical(ggplot2::get_labs(top_of(p))$x, "Patients ranked by CATE"),
+                     top == "cate")
   }
 })
 
@@ -222,6 +240,54 @@ test_that("the axis range of the CATE waterfall stays with the page", {
   expect_gt(rng$n_below + rng$n_above, 0)
   expect_null(attr(suppressWarnings(save_hte(res, sub_var = "sex", panel = "cate")),
                    "cate_range"))
+})
+
+test_that("the page holds the stacked panels, the axis of the top panel included", {
+  res <- save_res()
+  # Arm names on two lines and wide ticks push the forest plot right; a page
+  # of the forest plot's width plus 1.2 in cut off the right border of the
+  # waterfall and the last tick of the forest axis (paper-pac PTC distant
+  # metastasis papers 11, 12 and 20, 2026-12-06)
+  long <- res
+  levels(long$data$PORT) <- c("Follicular variant", "Classical")
+  attr(long, "analysis")$treated <- "Classical"
+  for (r in list(res, long)) {
+    p <- suppressWarnings(save_hte(r, sub_var = "sex", panel = "cate"))
+    expect_lte(page_need(p), attr(p, "plot_size")[["width"]] + 1e-8)
+  }
+  expect_match(ggplot2::get_labs(top_of(p))$y, "\nClassical \u2212 Follicular variant$")
+  skip_if_not_installed("MLR")
+  p <- suppressWarnings(save_hte(res, sub_var = "sex", panel = "importance"))
+  expect_lte(page_need(p), attr(p, "plot_size")[["width"]] + 1e-8)
+})
+
+test_that("the CATE waterfall reads in percentage points when the forest plot does", {
+  res <- save_res()
+  y_of <- function(...) {
+    q <- top_of(suppressWarnings(save_hte(res, sub_var = "sex", panel = "cate", ...)))
+    y <- ggplot2::ggplot_build(q)$layout$panel_params[[1L]]$y
+    k <- !is.na(y$breaks)
+    list(title = ggplot2::get_labs(q)$y, at = y$breaks[k],
+         value = as.numeric(sub("\u2212", "-", y$get_labels()[k])))
+  }
+  # the forest plot draws the difference of S(60) in percentage points
+  pc <- y_of()
+  expect_identical(pc$title, "CATE: S(60) difference (%),\nPORT \u2212 no PORT")
+  expect_equal(pc$value, 100 * pc$at)
+  # ... and on its own scale when it does not: a ratio, `percent = FALSE`, or
+  # a choice in `cate_args`
+  for (args in list(list(sub_args = list(measure = "ratio")),
+                    list(sub_args = list(axis_args = list(percent = FALSE))),
+                    list(cate_args = list(percent = FALSE)))) {
+    pr <- do.call(y_of, args)
+    expect_identical(pr$title, "CATE: S(60) PORT \u2212 no PORT")
+    expect_equal(pr$value, pr$at)
+  }
+  # the axis title of the forest plot names the arms with the minus sign; a
+  # title given keeps its hyphen
+  own <- suppressWarnings(capture_sub(res, sub_var = "sex", panel = "none",
+                                      sub_args = list(xlab = "PORT - no PORT")))
+  expect_identical(own$args$xlab, "PORT - no PORT")
 })
 
 test_that("bad arguments are rejected before any plot is drawn", {

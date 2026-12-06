@@ -14,6 +14,7 @@ plt_hte_cate(
   show_calibration = TRUE,
   range_q = "auto",
   max_bars = 1000,
+  percent = FALSE,
   color = NULL,
   title = NULL,
   save = list()
@@ -80,6 +81,13 @@ come from every patient. \code{NULL} draws one bar per patient, as do
 \code{sub_var}, whose bars are coloured by level, and \code{show_ci}, whose
 intervals are per patient. Only used by \code{type = "waterfall"}.}
 
+\item{percent}{\code{FALSE} (default) or \code{TRUE}: label the CATE axis of a
+difference of probabilities -- S(t) of a survival outcome, the risk of a
+binary one -- in percentage points, as \code{\link[=plt_hte_sub]{plt_hte_sub()}} does by default,
+and name the unit in its title, e.g. \code{"CATE: risk difference (\%), z - no z"}. Only the labels change: the bars, \code{attr(p, "cate_range")}
+and the calibration test keep the probability scale. Not used for RMST
+and continuous outcomes. \code{\link[=save_hte]{save_hte()}} sets it to match its forest plot.}
+
 \item{color}{\code{NULL} (default) or a character vector of colour names or hex
 codes, for example a manuscript palette such as \code{my_color[c(3, 9)]}.
 With \code{sub_var}, one colour per level for the bars or curves and the
@@ -103,8 +111,8 @@ A \code{ggplot} for one panel, otherwise a patchwork. The CATE axis is
 the S(t) or RMST difference for a survival outcome, the risk difference
 for a binary one and the mean difference otherwise; its title names the
 arms as the \code{xlab} of \code{\link[=plt_hte_sub]{plt_hte_sub()}} does, e.g.
-\code{"CATE: S(60) PORT - no PORT"}, and its negative ticks take the minus
-sign (U+2212).
+\code{"CATE: S(60) PORT - no PORT"}, and its negative ticks and the sign
+between the arms take the minus sign (U+2212).
 \code{attr(p, "subgroup")} holds the subgroup ATEs drawn, laid out as
 \code{get_hte()$subgroup} (\code{NULL} without \code{sub_var}),
 \code{attr(p, "cate_range")} the axis range of \code{range_q} for the figure

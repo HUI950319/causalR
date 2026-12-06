@@ -139,7 +139,8 @@ survival probability at \code{time = 36}, \code{"Risk ratio (95\% CI)"}, or
 
 \item{xlab}{\code{NULL} (default) or a single string for the axis title. \code{NULL}
 names the measure and the comparison, treated arm first, e.g.
-\code{"Difference in 3-year DSS (\%), NACT - no NACT"}. An exposure whose two
+\code{"Difference in 3-year DSS (\%), NACT - no NACT"}, the arms joined by
+the minus sign (U+2212) rather than a hyphen. An exposure whose two
 levels read yes / no (\code{Yes}/\code{No}, \code{1}/\code{0}, \code{TRUE}/\code{FALSE}, in any case) is
 named after \code{cat_var}, as here, also when the treated level is the "no"
 one (\code{"no NACT - NACT"}); otherwise its levels name the arms. Arm names

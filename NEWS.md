@@ -1,5 +1,17 @@
 # causalR (development version)
 
+* `save_hte()` widens the page to what the stacked panels take: a two-line
+  CATE axis title and wide ticks pushed the forest plot past a page of its
+  width plus 1.2 in, cutting off the right border of the waterfall and the
+  last tick of the forest axis (paper-pac PTC distant metastasis papers 11,
+  12 and 20, 2026-12-06). Its CATE waterfall reads in percentage points when
+  the forest plot does, through the new `percent` argument of
+  `plt_hte_cate()` (default `FALSE`), and names the unit, e.g.
+  "CATE: risk difference (%), Unmarried - Married"; the calibration test is
+  unchanged. The default axis titles of `plt_hte_sub()`, `plt_hte_cate()`,
+  `plt_hte_rate()` and `save_hte()` join the arms with the minus sign
+  (U+2212) instead of a hyphen; a title given by hand is kept as written.
+
 * Numbers that round to zero print without a sign in `plt_hte_sub()`,
   `plt_hte_cate()` and `save_hte()`: "White -0.2 (-0.3, -0.0)" read as an
   upper limit below zero (paper-pac PTC distant metastasis papers 15, 17

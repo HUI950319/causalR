@@ -898,7 +898,7 @@ test_that("survival: a subgroup no arm follows past `time` is drawn empty", {
   expect_identical(as.character(layer_data_of(pc, "GeomVline", "estimate")$level),
                    c("I", "II"))
   expect_identical(nlevels(layer_data_of(pc, "GeomDensity")$level), 3L)
-  expect_identical(pc$labels$x, "CATE: S(60) z - no z")
+  expect_identical(pc$labels$x, "CATE: S(60) z \u2212 no z")
 })
 
 test_that("plt_hte_sub rejects invalid requests and saves a PDF", {
@@ -1016,7 +1016,7 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
   k  <- ax$label != " "
   expect_identical(ax$label[k], minus(as.character(round(100 * ax$at[k], 8))))
   # z is 0/1, so the arms are named after it
-  expect_true("Risk difference (%), z - no z" %in% fp_texts(p))
+  expect_true("Risk difference (%), z \u2212 no z" %in% fp_texts(p))
   expect_true(all(c("Higher with no z", "Higher with z") %in% fp_texts(p)))
   # the estimates themselves keep their scale
   expect_equal(attr(p, "subgroup"),
@@ -1031,7 +1031,7 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
                                  ov$estimate - stats::qnorm(0.95) * ov$std.error,
                                  ov$estimate + stats::qnorm(0.95) * ov$std.error)))
   expect_false(any(c("Higher with no z", "Higher with z") %in% fp_texts(p0)))
-  expect_true("Risk difference, z - no z" %in% fp_texts(p0))
+  expect_true("Risk difference, z \u2212 no z" %in% fp_texts(p0))
 
   # A treated level "No" against "Yes" is named after the column too, the
   # other way round, and the CATE axis takes the same names (2026-11-14,
@@ -1041,10 +1041,19 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
                            levels = c("Yes", "No"))
   attr(rev_res, "analysis")$treated <- "No"
   p_rev <- plt_hte_sub(rev_res, sub_var = "stage")
-  expect_true("Risk difference (%), no z - z" %in% fp_texts(p_rev))
+  expect_true("Risk difference (%), no z \u2212 z" %in% fp_texts(p_rev))
   expect_true(all(c("Higher with no z", "Higher with z") %in% fp_texts(p_rev)))
-  expect_identical(causalR:::.hte_cate_label(rev_res), "CATE: risk no z - z")
-  expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z - no z")
+  expect_identical(causalR:::.hte_cate_label(rev_res), "CATE: risk no z \u2212 z")
+  expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z \u2212 no z")
+  # percent = TRUE writes the CATE in percentage points, as the forest plot,
+  # and names the unit; only the axis labels change
+  pc <- plt_hte_cate(res, percent = TRUE)
+  y  <- ggplot2::ggplot_build(pc)$layout$panel_params[[1L]]$y
+  k  <- !is.na(y$breaks)
+  expect_equal(as.numeric(sub("\u2212", "-", y$get_labels()[k])), 100 * y$breaks[k])
+  expect_identical(pc$labels$y, "CATE: risk difference (%), z \u2212 no z")
+  expect_identical(attr(pc, "cate_range"), attr(plt_hte_cate(res), "cate_range"))
+  expect_error(plt_hte_cate(res, percent = NA), "`percent`")
 
   p1 <- plt_hte_sub(res, sub_var = "stage",
                     header_list = list(effect = "ARD (95% CI)"),
@@ -1096,15 +1105,17 @@ test_that("long arm names break the count header, axis title and direction label
   attr(long, "analysis")$treated <- "Beyond strap muscles"
   p <- plt_hte_sub(long, sub_var = "stage")
   expect_identical(fp_headers(p)[2], "N (Beyond strap muscles /\nNo gross ETE)")
-  expect_true("Risk difference (%),\nBeyond strap muscles - No gross ETE" %in% fp_texts(p))
+  expect_true("Risk difference (%),\nBeyond strap muscles \u2212 No gross ETE" %in% fp_texts(p))
   expect_true(all(c("Higher with\nNo gross ETE", "Higher with\nBeyond strap muscles") %in%
                     fp_texts(p)))
   pr <- plt_hte_sub(long, sub_var = "stage", measure = "OR")
   expect_true("Odds ratio,\nBeyond strap muscles vs No gross ETE" %in% fp_texts(pr))
   # the CATE axis of save_hte()'s waterfall breaks the same way
   expect_identical(causalR:::.hte_cate_label(long),
-                   "CATE: risk\nBeyond strap muscles - No gross ETE")
-  expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z - no z")
+                   "CATE: risk\nBeyond strap muscles \u2212 No gross ETE")
+  expect_identical(causalR:::.hte_cate_label(long, percent = TRUE),
+                   "CATE: risk difference (%),\nBeyond strap muscles \u2212 No gross ETE")
+  expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z \u2212 no z")
   # one-line labels set by hand stay one line, and the page is narrower than
   # with the same labels unbroken
   flat <- plt_hte_sub(long, sub_var = "stage",
@@ -1115,7 +1126,7 @@ test_that("long arm names break the count header, axis title and direction label
   expect_lt(attr(p, "plot_size")[["width"]], attr(flat, "plot_size")[["width"]])
   # short arm names keep one line (z / no z, as in the test above)
   q <- plt_hte_sub(res, sub_var = "stage")
-  expect_true("Risk difference (%), z - no z" %in% fp_texts(q))
+  expect_true("Risk difference (%), z \u2212 no z" %in% fp_texts(q))
   expect_identical(fp_headers(q)[2], "N (1 / 0)")
 })
 

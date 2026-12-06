@@ -589,7 +589,7 @@ plt_hte_rate <- function(x,
                                  aesthetics = c("colour", "fill")) +
     ggplot2::labs(x = if (weighted) "Weighted treated fraction (q)" else
                     "Treated fraction (q)",
-                  y = sprintf("%s difference, %s - %s", what, a$treated, ref),
+                  y = sprintf("%s difference, %s \u2212 %s", what, a$treated, ref),
                   title = title, subtitle = paste(subtitle, collapse = "\n"),
                   caption = paste(caption, collapse = "\n")) +
     # A label of 100% runs about 14 pt past its panel, so the panels and the

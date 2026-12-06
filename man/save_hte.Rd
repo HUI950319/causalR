@@ -88,7 +88,10 @@ labels every sector; other fields style the labels as in
 waterfall, other than \code{x} and \code{save}; \code{list()} (default) keeps all of
 its defaults. The caption of \code{\link[=plt_hte_cate]{plt_hte_cate()}} is dropped, to be written
 in the figure legend; \code{attr(p, "cate_range")} keeps the patients it
-counts beyond the axis.}
+counts beyond the axis. \code{percent} follows the forest plot: \code{TRUE} when
+it draws a difference of probabilities in percentage points
+(\code{measure = "diff"} and \code{axis_args$percent}, the defaults), so both
+panels read in one unit.}
 
 \item{top_height}{\code{NULL} (default) or a single positive number: the height
 of the top panel in inches. \code{NULL} gives the importance bars 0.52 of the
@@ -138,7 +141,9 @@ through \code{RegR::save_plt()} when \code{save} is given.
 The width is that of the forest plot, \code{attr(, "plot_size")} of
 \code{\link[=plt_hte_sub]{plt_hte_sub()}}, plus 0.5 in for the panel tags and margins under the
 importance bars, or 1.2 in under the CATE waterfall, whose axis title and
-tick labels push the forest plot to the right. The height is the top
+tick labels push the forest plot to the right, widened to the width the
+stacked panels take when the top panel's axis title and ticks need more
+(rounded up to 0.1 in). The height is the top
 panel, the forest plot and 0.6 in of margins. Each panel has a margin of 20
 points at the top and left, and the panels are tagged A and B outside their
 top left corner. With \code{panel = "none"} the page is the forest plot's own
