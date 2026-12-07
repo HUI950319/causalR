@@ -113,10 +113,12 @@
   # Long arm names go on a second line, as in plt_hte_sub(): on one line the
   # y title of the save_hte() waterfall ran past its panel and under the tag
   # (2026-12-04, paper-pac PTC distant metastasis paper 9). The unit takes as
-  # much of the line.
-  long <- sum(nchar(arms)) + if (percent) nchar(" difference (%),") else 0L
+  # much of the line. Count the whole line, not the arms alone: "CATE: S(36)
+  # difference (%), CT - no CT" (38 characters, arms of 7) stayed on one line
+  # and ran past the panel too (2026-12-08, paper-pac appendix papers 9, 14).
+  one <- sprintf("CATE: %s %s \u2212 %s", what, arms[1L], arms[2L])
   sprintf("CATE: %s%s%s \u2212 %s", what,
-          if (long > 24L) "\n" else " ", arms[1L], arms[2L])
+          if (nchar(one) > 28L) "\n" else " ", arms[1L], arms[2L])
 }
 
 # Names of the two arms, treated first. An exposure whose levels read

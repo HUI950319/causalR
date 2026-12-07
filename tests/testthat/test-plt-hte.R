@@ -1051,7 +1051,7 @@ test_that("plt_hte_sub shows percentages, plain titles and direction labels", {
   y  <- ggplot2::ggplot_build(pc)$layout$panel_params[[1L]]$y
   k  <- !is.na(y$breaks)
   expect_equal(as.numeric(sub("\u2212", "-", y$get_labels()[k])), 100 * y$breaks[k])
-  expect_identical(pc$labels$y, "CATE: risk difference (%), z \u2212 no z")
+  expect_identical(pc$labels$y, "CATE: risk difference (%),\nz \u2212 no z")
   expect_identical(attr(pc, "cate_range"), attr(plt_hte_cate(res), "cate_range"))
   expect_error(plt_hte_cate(res, percent = NA), "`percent`")
 
@@ -1116,6 +1116,10 @@ test_that("long arm names break the count header, axis title and direction label
   expect_identical(causalR:::.hte_cate_label(long, percent = TRUE),
                    "CATE: risk difference (%),\nBeyond strap muscles \u2212 No gross ETE")
   expect_identical(causalR:::.hte_cate_label(res), "CATE: risk z \u2212 no z")
+  # short arms break too once the unit makes the line long: "CATE: S(36)
+  # difference (%), CT - no CT" ran past the waterfall panel (2026-12-08)
+  expect_identical(causalR:::.hte_cate_label(res, percent = TRUE),
+                   "CATE: risk difference (%),\nz \u2212 no z")
   # one-line labels set by hand stay one line, and the page is narrower than
   # with the same labels unbroken
   flat <- plt_hte_sub(long, sub_var = "stage",
@@ -1492,7 +1496,7 @@ test_that("plt_hte_cate draws the sorted CATE with the overall and subgroup ATE"
   res <- dep_res()
   expect_identical(names(formals(plt_hte_cate)),
                    c("x", "sub_var", "type", "show_ci", "conf_level",
-                     "overall", "show_calibration", "range_q", "max_bars", "color",
+                     "overall", "show_calibration", "range_q", "max_bars", "percent", "color",
                      "title", "save"))
   p <- plt_hte_cate(res, sub_var = "stage")
   expect_s3_class(p, "ggplot")

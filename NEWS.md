@@ -1,5 +1,11 @@
 # causalR (development version)
 
+* The CATE axis title of `plt_hte_cate()` and the `save_hte()` waterfall
+  breaks before the arms when the whole line is longer than 28 characters,
+  not only when the arm names are long: "CATE: S(36) difference (%), CT -
+  no CT" stayed on one line and ran past the top of the panel into the
+  panel tag (paper-pac appendix papers 9 and 14, 2026-12-08).
+
 * `save_hte()` widens the page to what the stacked panels take: a two-line
   CATE axis title and wide ticks pushed the forest plot past a page of its
   width plus 1.2 in, cutting off the right border of the waterfall and the
