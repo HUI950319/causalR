@@ -47,6 +47,8 @@ gates_of <- function(p) attr(p, "gates")
 rate_clustered <- function() {
   if (is.null(rate_cache$clustered)) {
     d <- rate_cont()$data
+    # get_hte() refuses the columns it writes itself.
+    d[c(".cate", ".dr_score")] <- NULL
     set.seed(312)
     d$y <- d$y + d$z * rep(rnorm(60, sd = 3), each = 10)
     rate_cache$clustered <- get_hte(
