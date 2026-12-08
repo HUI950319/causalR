@@ -667,6 +667,7 @@ plt_hte_dep <- function(x,
     }
   }
 
+  p <- UtilsR::fmt_frame(p)
   attr(p, "plot_size") <- stats::setNames(size, c("width", "height"))
   if (!is.null(save) && length(save) > 0L) {
     if (!requireNamespace("RegR", quietly = TRUE))
@@ -2430,6 +2431,7 @@ plt_hte_cate <- function(x,
                                  theme = UtilsR::theme_my(base_rect_size = 1.5))
   }
 
+  p <- UtilsR::fmt_frame(p)
   attr(p, "subgroup")   <- sub
   attr(p, "cate_range") <- rng
   attr(p, "plot_size")  <- stats::setNames(size, c("width", "height"))

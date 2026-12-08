@@ -1,5 +1,12 @@
 # causalR (development version)
 
+* `plt_hte_dep()`, `plt_hte_cate()`, `plt_hte_rate()` and `plt_hte_unihtee()`
+  finish with `UtilsR::fmt_frame()` (UtilsR 0.6.24): their strips, drawn
+  unclipped at twice the width the clipped panel frame shows, now take that
+  width and lose the side against the panel, so where the two meet is one
+  line; axis ticks take the frame's width, colour and butt ends (author,
+  2026-12-08, after a 300 dpi audit of every strip plot).
+
 * The CATE axis title of `plt_hte_cate()` and the `save_hte()` waterfall
   breaks before the arms when the whole line is longer than 28 characters,
   not only when the arm names are long: "CATE: S(36) difference (%), CT -

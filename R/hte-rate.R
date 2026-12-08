@@ -626,6 +626,7 @@ plt_hte_rate <- function(x,
                                    shape = 5, size = 2.5, inherit.aes = FALSE)
   }
 
+  p <- UtilsR::fmt_frame(p)
   attr(p, "rate")      <- tbl
   if (gates) attr(p, "gates") <- gt
   attr(p, "plot_size") <- stats::setNames(size, c("width", "height"))

@@ -1130,6 +1130,7 @@ plt_hte_unihtee <- function(x,
                         spline_df = as.integer(dr_args$spline_df)))
   }
 
+  p <- UtilsR::fmt_frame(p)
   size <- attr(p, "plot_size")
   if (!is.null(save) && length(save) > 0L) {
     if (!requireNamespace("RegR", quietly = TRUE))
