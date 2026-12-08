@@ -80,6 +80,7 @@ expect_one_frame <- function(p) {
 
 test_that("CATE plots keep one line where strips meet their panels", {
   skip_if_frame_unsupported()
+  withr::local_pdf(NULL)
   quiet <- function(e) suppressWarnings(suppressMessages(e))
   set.seed(20260923)
   n <- 500L
@@ -99,6 +100,7 @@ test_that("CATE plots keep one line where strips meet their panels", {
 
 test_that("RATE and univariate HTE plots keep one line where strips meet their panels", {
   skip_if_frame_unsupported()
+  withr::local_pdf(NULL)
   quiet <- function(e) suppressWarnings(suppressMessages(e))
   set.seed(3)
   n <- 600L
