@@ -69,3 +69,49 @@ test_that("numbers that round to zero print without a minus sign", {
   expect_identical(.hte_minus(c("-0", "-0.001", "A - B")), c("0", paste0(m, "0.001"), "A - B"))
   expect_identical(.hte_minus(paste0(m, "0.0")), "0.0")
 })
+
+# forestplot ends the axis at its outer ticks, so a given limit between two
+# ticks was cut off: xlim = c(-0.04, 0.10) drew 0 to 10% (paper-pac PTC
+# distant metastasis paper 65, 2026-12-10). A blank tick carries it there.
+test_that("a given xlim between ticks still ends the axis there", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- xlim_res()
+  p <- suppressWarnings(suppressMessages(
+    plt_hte_sub(res, sub_var = "sex", axis_args = list(xlim = c(-0.15, 0.45)))))
+  kids <- p$layers[[2]]$geom_params$grob$children
+  ax <- Filter(function(k) inherits(k, "xaxis"), kids)[[1L]]
+  expect_equal(range(ax$at), c(-0.15, 0.45))
+  expect_identical(ax$label[ax$at %in% c(-0.15, 0.45)], c(" ", " "))
+  expect_identical(ax$label[ax$label != " "], c("0", "20", "40"))
+})
+
+# With the reference line near one end of the automatic axis, the direction
+# label on that side widened the whole forest column: risk differences of
+# -0.5 to 8.9% made a 16.5 in page (paper-pac PTC distant metastasis paper
+# 65, 2026-12-10). The short side takes whole tick steps instead.
+test_that("the automatic axis widens its short side rather than the page", {
+  skip_if_not_installed("forestplot")
+  skip_if_not_installed("ggplotify")
+  res <- xlim_res()
+  # risk differences of -0.5 to 8.9%, as in paper 65
+  eff <- list(sex = c(F = "0.002 (-0.005, 0.009)", M = "0.051 (0.013, 0.089)"),
+              "All patients" = "0.007 (0.000, 0.015)")
+  draw <- function(...) suppressWarnings(suppressMessages(
+    plt_hte_sub(res, sub_var = "sex", effect = eff, ...)))
+  axis_of <- function(p) Filter(function(k) inherits(k, "xaxis"),
+                                p$layers[[2]]$geom_params$grob$children)[[1L]]
+  p <- draw()
+  bare <- draw(axis_args = list(direction_labels = FALSE))
+  # the page was 10.3 in against 7.0 in without the labels
+  expect_lte(attr(p, "plot_size")[["width"]],
+             attr(bare, "plot_size")[["width"]] + 0.3)
+  # every 2.5 from -7.5 to 7.5, a blank tick on to each end of the range
+  ax <- axis_of(p)
+  expect_identical(ax$label[ax$label != " "],
+                   c(paste0("\u2212", c("7.5", "5", "2.5")), "0", "2.5", "5", "7.5"))
+  expect_equal(range(ax$at), c(-0.09, 0.09))
+  # a given axis is left as given
+  ax <- axis_of(draw(axis_args = list(xlim = c(-0.02, 0.1))))
+  expect_equal(range(ax$at), c(-0.02, 0.1))
+})

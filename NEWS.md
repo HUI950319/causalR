@@ -1,5 +1,21 @@
 # causalR (development version)
 
+* `plt_hte_sub()`, and so the forest plot of `save_hte()`, carries the axis
+  to each end of a given `axis_args$xlim` with a blank tick where no tick
+  falls on it: forestplot ended the axis at the outer ticks, so
+  `xlim = c(-0.04, 0.10)` drew 0 to 10% and the left direction label ran
+  into the effect header (paper-pac PTC distant metastasis paper 65,
+  2026-12-10). On an automatic axis whose reference line sits near one end,
+  the short side takes whole tick steps, at most to the length of the other
+  side and at twice the step past seven ticks, before the forest column
+  widens for its direction label, where that label would make the column
+  more than twice as wide as the table needs: risk differences of -0.5 to
+  8.9% made a 16.5 in page and now make a 12 in one with ticks every 2.5
+  from -7.5 to 7.5 (paper 65). Of the series' 70 causal forest plots only
+  those of papers 37, 47 and 65 change (9.7, 14.0 and 15.7 in wide on their
+  own, now 7.3, 10.3 and 11.2 in); a smaller excess still widens the column
+  as before.
+
 * `plt_hte_dep()`, `plt_hte_cate()`, `plt_hte_rate()` and `plt_hte_unihtee()`
   finish with `UtilsR::fmt_frame()` (UtilsR 0.6.24): their strips, drawn
   unclipped at twice the width the clipped panel frame shows, now take that

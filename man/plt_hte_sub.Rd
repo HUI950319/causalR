@@ -156,7 +156,8 @@ unknown or duplicated fields are rejected.
 \describe{
 \item{\code{xlim}}{\code{NULL} (default) or two increasing numbers giving the axis
 range, on the scale of the estimates and positive for \code{"ratio"} and
-\code{"OR"}; intervals running past it end in arrows. With \code{xlim} and
+\code{"OR"}; intervals running past it end in arrows, and the axis runs to
+each limit even where no tick falls on it. With \code{xlim} and
 \code{xticks} both \code{NULL} the axis is that of \code{RegR::plt_eff2(axis_args = list(xlim = "auto"))}: for \code{"ratio"} and \code{"OR"} ticks at the powers
 of two nearest the outermost values (every other one past five
 ticks, joined by 1.5 times them below three: intervals from 1.2 to
@@ -184,7 +185,10 @@ otherwise which arm has the higher value, e.g. \code{"Higher with no z"} and
 when the header has two lines. A pinned plot
 (\code{fixed_size = TRUE}) widens the forest column so that both fit. With
 automatic ticks (\code{xticks} and \code{xlim} both \code{NULL}), an axis that would
-end at the reference line gets one more tick beyond it to make room.}
+end at the reference line gets one more tick beyond it to make room,
+and where the labels would still make the column more than twice as
+wide as the table needs, the short side takes further tick steps, up
+to the length of the other side, before the column widens.}
 }}
 
 \item{title}{Plot title, or \code{NULL} (default).}

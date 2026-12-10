@@ -153,6 +153,70 @@
   gsub("(^|[ (,])-(?=[0-9.])", "\\1\u2212", s, perl = TRUE)
 }
 
+# Whole tick steps added to the short side of an automatic forest axis, so
+# that each direction label fits a forest column `base` inches wide: a label
+# needing `w[i]` inches beside the reference line `z` takes the share
+# w[i] / base of the axis on its side. `ticks` carries its labels, a blank
+# " " marking a range end; `xs` is the drawn range and `z` the reference line,
+# both on the scale drawn (log for a log axis). Past seven labelled ticks the
+# step doubles, and a side the steps leave short runs on as a blank end.
+# NULL when the labels already fit or
+# cannot both fit; otherwise the new ticks in order, which of them are blank,
+# and the column width the labels then need.
+#' @keywords internal
+#' @noRd
+.hte_widen_axis <- function(ticks, xs, z, log_x, w, base) {
+  tr  <- if (log_x) log else identity
+  inv <- if (log_x) exp else identity
+  tk  <- as.numeric(ticks)
+  lab <- attr(ticks, "labels")
+  blank <- if (is.null(lab)) rep(FALSE, length(tk)) else lab == " "
+  real <- sort(tr(tk[!blank]))
+  if (length(real) < 2L || length(xs) != 2L || length(w) != 2L) return(NULL)
+  a    <- w / base
+  side <- c(z - xs[1L], xs[2L] - z)
+  if (sum(a) >= 1 || any(side <= 0)) return(NULL)
+  s <- which.min(side / sum(side) - a)
+  if (side[s] / sum(side) >= a[s]) return(NULL)
+  # at most as long as the other side: a label wider than half the column
+  # still widens the page, over an axis no more than symmetric
+  reach <- min(a[s] / (1 - a[s]), 1) * side[3L - s]
+  n    <- length(real)
+  step <- if (s == 1L) real[2L] - real[1L] else real[n] - real[n - 1L]
+  dir  <- if (s == 1L) -1 else 1
+  # steps past the outer tick on the widened side, to reach `reach`
+  extend <- function(real, step) {
+    edge <- if (s == 1L) min(real) else max(real)
+    k <- max(1L, ceiling((reach - abs(edge - z)) / step - 1e-9))
+    # a whole step past the other side's length stops one step short; a
+    # blank end below carries the axis on
+    if (k > 1L && abs(edge + dir * step * k - z) > side[3L - s] + 1e-9 * step)
+      k <- k - 1L
+    sort(c(real, edge + dir * step * seq_len(k)))
+  }
+  ends <- tr(tk[blank])
+  # the blank end on the widened side gives way to the new one
+  ends <- ends[if (s == 1L) ends > z else ends < z]
+  out <- extend(real, step)
+  # past seven ticks, twice the step from the reference line (-10, -5, 0, 5
+  # instead of -10 to 7.5 every 2.5), then a blank end
+  if (length(out) > 7L) {
+    tol <- 1e-9 * step
+    m <- seq(ceiling((min(real) - z) / (2 * step) - tol),
+             floor((max(real) - z) / (2 * step) + tol))
+    out <- if (length(m) >= 1L) extend(z + 2 * step * m, 2 * step) else out
+  }
+  if (length(out) <= 7L) real <- out
+  outer <- if (s == 1L) min(real) else max(real)
+  if (abs(outer - z) < reach - 1e-9 * step) ends <- c(ends, z + dir * reach)
+  lim  <- range(c(real, ends))
+  fr   <- c(z - lim[1L], lim[2L] - z) / diff(lim)
+  ok   <- fr > 0.05
+  list(ticks = inv(c(real, ends)),
+       blank = c(rep(FALSE, length(real)), rep(TRUE, length(ends))),
+       need  = if (any(ok)) max(w[ok] / fr[ok]) else 0)
+}
+
 # The default tick labels of a continuous ggplot2 scale, with the minus sign.
 #' @keywords internal
 #' @noRd
@@ -804,7 +868,8 @@ plt_hte_dep <- function(x,
 #'   \describe{
 #'     \item{`xlim`}{`NULL` (default) or two increasing numbers giving the axis
 #'       range, on the scale of the estimates and positive for `"ratio"` and
-#'       `"OR"`; intervals running past it end in arrows. With `xlim` and
+#'       `"OR"`; intervals running past it end in arrows, and the axis runs to
+#'       each limit even where no tick falls on it. With `xlim` and
 #'       `xticks` both `NULL` the axis is that of `RegR::plt_eff2(axis_args =
 #'       list(xlim = "auto"))`: for `"ratio"` and `"OR"` ticks at the powers
 #'       of two nearest the outermost values (every other one past five
@@ -833,7 +898,10 @@ plt_hte_dep <- function(x,
 #'       when the header has two lines. A pinned plot
 #'       (`fixed_size = TRUE`) widens the forest column so that both fit. With
 #'       automatic ticks (`xticks` and `xlim` both `NULL`), an axis that would
-#'       end at the reference line gets one more tick beyond it to make room.}
+#'       end at the reference line gets one more tick beyond it to make room,
+#'       and where the labels would still make the column more than twice as
+#'       wide as the table needs, the short side takes further tick steps, up
+#'       to the length of the other side, before the column widens.}
 #'   }
 #' @param title Plot title, or `NULL` (default).
 #' @param fixed_size Size policy. `TRUE` (default) pins the plot to the size
@@ -1511,7 +1579,8 @@ plt_hte_sub <- function(x,
   # tick, a blank tick carries the axis line to its end. A reference line at
   # an end of the axis gets one more tick beyond it, for a direction label.
   ends <- NULL
-  if (is.null(ticks_at) && is.null(xlim)) {
+  auto_axis <- is.null(ticks_at) && is.null(xlim)
+  if (auto_axis) {
     v <- c(lower, upper, mean, zero)
     v <- v[is.finite(v) & (!log_x | v > 0)]
     tol <- 1e-9
@@ -1621,6 +1690,15 @@ plt_hte_sub <- function(x,
       ticks_at <- pmin(pmax(ticks_at, xlim[1L]), xlim[2L])
       if (length(ticks_at) < 2L) ticks_at <- xlim
     }
+  }
+  # forestplot ends the axis at the outer ticks, so a given limit between
+  # ticks was cut off: xlim = c(-0.04, 0.10) drew 0 to 10% under ticks every
+  # 5% (paper-pac PTC distant metastasis paper 65, 2026-12-10). A blank tick
+  # carries the axis to each such limit, as it does to the automatic range.
+  if (!is.null(xlim)) {
+    tol <- sqrt(.Machine$double.eps) * diff(xlim)
+    ends <- c(if (xlim[1L] < min(ticks_at) - tol) xlim[1L],
+              if (xlim[2L] > max(ticks_at) + tol) xlim[2L])
   }
   # A given `xlim` narrower than the data clips those intervals and forestplot
   # draws the clip without saying so, while `xlim = NULL` takes the range from
@@ -1813,10 +1891,31 @@ plt_hte_sub <- function(x,
       ok <- fr > 0.05
       if (any(ok)) need <- max((probe$dir_w[ok] + (dir_gap + 1) / 25.4) / fr[ok])
     }
+    base_w <- max(probe$text / 3, 2, probe$xlab_w)
+    # An automatic axis whose reference line sits near one end widened the
+    # whole column until the direction label on that side fitted: risk
+    # differences of -0.5 to 8.9% made a 16.5 in page (paper-pac PTC distant
+    # metastasis paper 65, 2026-12-10). Where the labels would take more than
+    # twice the column the table needs anyway, that side now takes whole tick
+    # steps until both fit that column; a smaller excess still widens it, as
+    # in 67 of the 70 papers of the series, whose pages stay as they were.
+    if (auto_axis && !is.numeric(fixed_size) && need > 2 * base_w + 1e-9) {
+      wider <- .hte_widen_axis(ticks_at, probe$xs, tr_x(zero), log_x,
+                               probe$dir_w + (dir_gap + 1) / 25.4, base_w)
+      if (!is.null(wider)) {
+        lab <- .hte_minus(as.character(round(k_x * wider$ticks, 8)))
+        lab[wider$blank] <- " "
+        ticks_at <- wider$ticks
+        attr(ticks_at, "labels") <- lab
+        p$xticks <- ticks_at
+        if (log_x) p$clip[1L] <- min(p$clip[1L], ticks_at)
+        need <- wider$need
+      }
+    }
     graph_w <- if (is.numeric(fixed_size)) {
       fixed_size - probe$text - probe$over[1L]
     } else {
-      max(probe$text / 3, 2, need, probe$xlab_w)
+      max(base_w, need)
     }
     if (graph_w <= 0)
       stop(sprintf("`fixed_size` leaves no room for the forest column: the labels alone need %.1f in.",
