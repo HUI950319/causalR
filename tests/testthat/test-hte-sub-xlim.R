@@ -115,3 +115,18 @@ test_that("the automatic axis widens its short side rather than the page", {
   ax <- axis_of(draw(axis_args = list(xlim = c(-0.02, 0.1))))
   expect_equal(range(ax$at), c(-0.02, 0.1))
 })
+
+# A cell whose printed numbers repeat takes two decimals: 0.25 (0.16, 0.35)
+# printed "0.3 (0.2, 0.3)" (author, 2026-12-11, paper-pac PTC distant
+# metastasis paper 63, Supplementary Figure 6; paper 18 "0.0 (0.0, 0.1)").
+test_that("an estimate whose printed numbers repeat takes two decimals", {
+  m <- "−"
+  expect_identical(.hte_ci_text(0.25, 0.16, 0.35, 1L), "0.25 (0.16, 0.35)")
+  expect_identical(.hte_ci_text(0.04, 0.01, 0.07, 1L), "0.04 (0.01, 0.07)")
+  expect_identical(.hte_ci_text(-0.25, -0.34, -0.16, 1L),
+                   paste0(m, "0.25 (", m, "0.34, ", m, "0.16)"))
+  # distinct numbers keep their decimals, as do two-decimal cells
+  expect_identical(.hte_ci_text(c(0.7, NA), c(0, 0), c(1.5, 0), 1L),
+                   c("0.7 (0.0, 1.5)", "—"))
+  expect_identical(.hte_ci_text(1.004, 1.001, 1.2, 2L), "1.00 (1.00, 1.20)")
+})

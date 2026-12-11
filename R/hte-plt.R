@@ -217,6 +217,34 @@
        need  = if (any(ok)) max(w[ok] / fr[ok]) else 0)
 }
 
+# "est (lower, upper)" with `digits` decimals and the minus sign, an em dash
+# where the estimate is missing. A cell printed with fewer than two decimals
+# whose numbers repeat takes two: 0.25 (0.16, 0.35) read "0.3 (0.2, 0.3)"
+# (author, 2026-12-11, paper-pac PTC distant metastasis paper 63).
+#' @keywords internal
+#' @noRd
+.hte_ci_text <- function(e, l, h, digits) {
+  cell <- function(d) {
+    f <- paste0("%.", d, "f")
+    sprintf(paste0(f, " (", f, ", ", f, ")"), e, l, h)
+  }
+  s <- cell(digits)
+  if (digits < 2L) {
+    f <- paste0("%.", digits, "f")
+    v <- vapply(list(e, l, h), function(x) {
+      out <- rep(NA_real_, length(x))
+      ok <- is.finite(x)
+      out[ok] <- as.numeric(sprintf(f, x[ok]))
+      out
+    }, numeric(length(e)))
+    v <- matrix(v, ncol = 3L)
+    rep2 <- v[, 1L] == v[, 2L] | v[, 1L] == v[, 3L] | v[, 2L] == v[, 3L]
+    rep2 <- !is.na(rep2) & rep2
+    s[rep2] <- cell(2L)[rep2]
+  }
+  ifelse(is.na(e), "\u2014", .hte_minus(s))
+}
+
 # The default tick labels of a continuous ggplot2 scale, with the minus sign.
 #' @keywords internal
 #' @noRd
@@ -1439,11 +1467,8 @@ plt_hte_sub <- function(x,
   } else if (is.character(direction_labels)) {
     direction_labels
   }
-  num_f   <- paste0("%.", if (pct) 1 else if (!log_x && scale %in% c("S", "binary")) 3 else 2, "f")
-  fmt_est <- function(e, l, h)
-    ifelse(is.na(e), "\u2014",
-           .hte_minus(sprintf(paste0(num_f, " (", num_f, ", ", num_f, ")"),
-                              k_x * e, k_x * l, k_x * h)))
+  num_d   <- if (pct) 1L else if (!log_x && scale %in% c("S", "binary")) 3L else 2L
+  fmt_est <- function(e, l, h) .hte_ci_text(k_x * e, k_x * l, k_x * h, num_d)
   fmt_p <- function(p)
     ifelse(is.na(p), "", ifelse(p < 0.001, "<0.001", sprintf("%.3f", p)))
   fmt_n <- function(n, nt) sprintf("%d / %d", nt, n - nt)

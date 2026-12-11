@@ -1,5 +1,12 @@
 # causalR (development version)
 
+* The estimate cells of `plt_hte_sub()`, and so of the `save_hte()` forest
+  plot, printed with one decimal take two where their printed numbers
+  repeat (author, 2026-12-11, paper-pac PTC distant metastasis paper 63,
+  Supplementary Figure 6: 0.25 (0.16, 0.35) read "0.3 (0.2, 0.3)"; paper
+  18 "0.0 (0.0, 0.1)" now reads "0.03 (-0.05, 0.10)"). Other cells keep
+  their digits.
+
 * `plt_hte_sub()`, and so the forest plot of `save_hte()`, carries the axis
   to each end of a given `axis_args$xlim` with a blank tick where no tick
   falls on it: forestplot ended the axis at the outer ticks, so
